@@ -1,0 +1,48 @@
+import { effectiveMultiplier } from "./assets";
+import type {
+  Asset,
+  GapKind,
+  MarketState,
+  ReferencePrice,
+  Side,
+  Snapshot,
+} from "../types";
+
+const REFERENCE_FRESH_SEC = 15 * 60;
+const BPS = 10_000;
+
+export function toGapKind(
+  marketState: MarketState | null,
+  reference: ReferencePrice,
+  nowSec: number,
+): GapKind {
+  if (nowSec - reference.asOf > REFERENCE_FRESH_SEC) return "vs_last_close";
+  if (marketState === "closed") return "vs_last_close";
+  return marketState === "open" ? "premium" : "vs_extended";
+}
+
+export function computePremium(
+  asset: Asset,
+  onchainRawPrice: number,
+  reference: ReferencePrice | null,
+  marketState: MarketState | null,
+  nowSec: number,
+): Pick<Snapshot, "onchainPerShare" | "multiplier" | "gapBps" | "gapKind"> {
+  const multiplier = effectiveMultiplier(asset, nowSec);
+  const onchainPerShare = onchainRawPrice / multiplier;
+
+  if (!reference)
+    return { onchainPerShare, multiplier, gapBps: null, gapKind: null };
+
+  return {
+    onchainPerShare,
+    multiplier,
+    gapBps: ((onchainPerShare - reference.price) / reference.price) * BPS,
+    gapKind: toGapKind(marketState, reference, nowSec),
+  };
+}
+
+export function capturableSide(gapBps: number | null): Side | null {
+  if (gapBps === null || gapBps === 0) return null;
+  return gapBps > 0 ? "sell" : "buy";
+}

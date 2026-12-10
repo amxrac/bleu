@@ -91,6 +91,8 @@ export function toSolanaAssets(detail: RwaDetail): Asset[] {
       assetType: detail.asset_type,
       image: detail.image.large,
       issuer: token.issuer_details.name,
+      issuerId: token.issuer_details.id,
+      isPrimary: false,
       decimals: null,
       tradable: false,
       untradableReason: "decimals_unknown",

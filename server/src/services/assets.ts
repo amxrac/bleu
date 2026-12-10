@@ -2,6 +2,29 @@ import { getRwaAssets } from "../clients/coingecko";
 import { getMintInfos } from "../clients/solana";
 import type { Asset } from "../types";
 
+const ISSUER_PRIORITY = ["xstocks-ecosystem", "ondo-tokenized-assets"];
+
+function issuerRank(asset: Asset): number {
+  const index = ISSUER_PRIORITY.indexOf(asset.issuerId);
+  return index === -1 ? ISSUER_PRIORITY.length : index;
+}
+
+export function pickPrimary(assets: Asset[]): Asset[] {
+  const bestByRwa = new Map<string, Asset>();
+  for (const asset of assets) {
+    if (!asset.tradable) continue;
+    const best = bestByRwa.get(asset.rwaId);
+    if (!best || issuerRank(asset) < issuerRank(best))
+      bestByRwa.set(asset.rwaId, asset);
+  }
+
+  const primaryMints = new Set([...bestByRwa.values()].map((a) => a.mint));
+  return assets.map((asset) => ({
+    ...asset,
+    isPrimary: primaryMints.has(asset.mint),
+  }));
+}
+
 export async function discoverAssets(
   coingeckoApiKey: string,
   rpcUrl: string,
@@ -29,7 +52,7 @@ export async function discoverAssets(
     };
   });
 
-  return { assets: enriched, failed };
+  return { assets: pickPrimary(enriched), failed };
 }
 
 export function effectiveMultiplier(asset: Asset, nowSec: number): number {

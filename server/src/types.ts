@@ -178,6 +178,8 @@ export interface Asset {
   assetType: RwaAssetType;
   image: string;
   issuer: string;
+  isPrimary: boolean;
+  issuerId: string;
   decimals: number | null;
   tradable: boolean;
   untradableReason?: UntradableReason;
@@ -235,7 +237,7 @@ export interface DivergenceCheck {
   quotePrice: number;
   divergenceBps: number;
   thresholdBps: number;
-  stale: boolean;
+  diverged: boolean;
 }
 
 export type RpcResponse<T> =

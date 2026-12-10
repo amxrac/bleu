@@ -19,16 +19,15 @@ export function toMarketState(status: FinnhubMarketStatus): MarketState | null {
 
 export async function getMarketState(
   apiKey: string,
-): Promise<{ state: MarketState | null; error: string | null }> {
-  try {
-    const status = await getMarketStatus(apiKey);
-    const state = toMarketState(status);
+): Promise<{ ok: true; state: MarketState } | { ok: false; message: string }> {
+  const status = await getMarketStatus(apiKey).catch((err: Error) => err);
+  if (status instanceof Error) return { ok: false, message: status.message };
+
+  const state = toMarketState(status);
+  if (state === null)
     return {
-      state,
-      error:
-        state === null ? `Unknown Finnhub session "${status.session}"` : null,
+      ok: false,
+      message: `Unknown Finnhub session "${status.session}"`,
     };
-  } catch (err) {
-    return { state: null, error: (err as Error).message };
-  }
+  return { ok: true, state };
 }

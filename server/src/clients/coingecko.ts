@@ -5,11 +5,12 @@ import type {
   RwaDetail,
   RwaListItem,
   RwaMarket,
-} from '../types';
+} from "../types";
+import { chunk } from "../lib/chunk";
 
-const BASE_URL = 'https://pro-api.coingecko.com/api/v3';
+const BASE_URL = "https://pro-api.coingecko.com/api/v3";
 const TIMEOUT_MS = 10_000;
-const SOLANA_PLATFORM = 'solana';
+const SOLANA_PLATFORM = "solana";
 const MAX_ADDRESSES_PER_PRICE_CALL = 100;
 
 export class CoinGeckoError extends Error {
@@ -19,45 +20,60 @@ export class CoinGeckoError extends Error {
     message: string,
   ) {
     super(message);
-    this.name = 'CoinGeckoError';
+    this.name = "CoinGeckoError";
   }
 }
 
-async function cgGet<T>(apiKey: string, path: string, params?: Record<string, string>): Promise<T> {
+async function cgGet<T>(
+  apiKey: string,
+  path: string,
+  params?: Record<string, string>,
+): Promise<T> {
   const url = new URL(`${BASE_URL}${path}`);
   if (params) {
-    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+    for (const [key, value] of Object.entries(params))
+      url.searchParams.set(key, value);
   }
 
   const res = await fetch(url, {
-    headers: { 'x-cg-pro-api-key': apiKey, accept: 'application/json' },
+    headers: { "x-cg-pro-api-key": apiKey, accept: "application/json" },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
   if (!res.ok) {
     const body = await res.text();
-    throw new CoinGeckoError(res.status, path, `CoinGecko ${res.status} on ${path}: ${body.slice(0, 200)}`);
+    throw new CoinGeckoError(
+      res.status,
+      path,
+      `CoinGecko ${res.status} on ${path}: ${body.slice(0, 200)}`,
+    );
   }
 
   return (await res.json()) as T;
 }
 
-function chunk<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-  return out;
+export function getRwaList(
+  apiKey: string,
+  assetType?: RwaAssetType,
+): Promise<RwaListItem[]> {
+  return cgGet<RwaListItem[]>(
+    apiKey,
+    "/rwas/list",
+    assetType ? { asset_type: assetType } : undefined,
+  );
 }
 
-export function getRwaList(apiKey: string, assetType?: RwaAssetType): Promise<RwaListItem[]> {
-  return cgGet<RwaListItem[]>(apiKey, '/rwas/list', assetType ? { asset_type: assetType } : undefined);
-}
-
-export function getRwaMarkets(apiKey: string, ids: string[]): Promise<RwaMarket[]> {
-  return cgGet<RwaMarket[]>(apiKey, '/rwas/markets', { ids: ids.join(',') });
+export function getRwaMarkets(
+  apiKey: string,
+  ids: string[],
+): Promise<RwaMarket[]> {
+  return cgGet<RwaMarket[]>(apiKey, "/rwas/markets", { ids: ids.join(",") });
 }
 
 export function getRwaDetail(apiKey: string, id: string): Promise<RwaDetail> {
-  return cgGet<RwaDetail>(apiKey, `/rwas/${encodeURIComponent(id)}`, { tokens: 'true' });
+  return cgGet<RwaDetail>(apiKey, `/rwas/${encodeURIComponent(id)}`, {
+    tokens: "true",
+  });
 }
 
 export function toSolanaAssets(detail: RwaDetail): Asset[] {
@@ -77,7 +93,7 @@ export function toSolanaAssets(detail: RwaDetail): Asset[] {
       issuer: token.issuer_details.name,
       decimals: null,
       tradable: false,
-      untradableReason: 'decimals_unknown',
+      untradableReason: "decimals_unknown",
       multiplier: 1,
       multiplierUpdatedAt: null,
     });
@@ -112,10 +128,13 @@ export async function getSolanaTokenPrices(
 ): Promise<Record<string, number | null>> {
   const result: Record<string, number | null> = {};
 
-  for (const batch of chunk([...new Set(mints)], MAX_ADDRESSES_PER_PRICE_CALL)) {
+  for (const batch of chunk(
+    [...new Set(mints)],
+    MAX_ADDRESSES_PER_PRICE_CALL,
+  )) {
     const res = await cgGet<CgOnchainTokenPriceResponse>(
       apiKey,
-      `/onchain/simple/networks/solana/token_price/${batch.join(',')}`,
+      `/onchain/simple/networks/solana/token_price/${batch.join(",")}`,
     );
     const prices = res.data.attributes.token_prices;
 

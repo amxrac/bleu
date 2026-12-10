@@ -95,6 +95,13 @@ export interface FinnhubMarketHolidayResponse {
 
 export type JupRouter = "metis" | "jupiterz" | "dflow" | "okx";
 
+export interface JupOrderRequest {
+  inputMint: string;
+  outputMint: string;
+  amount: string;
+  taker?: string;
+}
+
 // GET https://api.jup.ag/swap/v2/order
 export interface JupOrderResponse {
   mode: "ultra" | "manual";
@@ -122,6 +129,13 @@ export interface JupOrderResponse {
   errorMessage?: string;
 }
 
+// POST https://api.jup.ag/swap/v2/execute req body
+export interface JupExecuteRequest {
+  signedTransaction: string;
+  requestId: string;
+  lastValidBlockHeight?: string;
+}
+
 // POST https://api.jup.ag/swap/v2/execute
 export interface JupExecuteResponse {
   status: "Success" | "Failed";
@@ -134,17 +148,6 @@ export interface JupExecuteResponse {
   slot?: string;
   error?: string;
 }
-
-// GET https://api.jup.ag/price/v3?ids=...
-export interface JupPriceV3Entry {
-  usdPrice: number;
-  decimals: number;
-  liquidity: number;
-  priceChange24h: number;
-  blockId: number;
-  createdAt: string;
-}
-export type JupPriceV3Response = Record<string, JupPriceV3Entry>;
 
 export type Side = "buy" | "sell";
 

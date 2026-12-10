@@ -1,0 +1,211 @@
+export type RwaAssetType = "stock" | "commodity";
+export type UntradableReason = "decimals_unknown" | "no_price" | "no_route";
+
+export interface RwaListItem {
+  id: string;
+  symbol: string;
+  name: string;
+  asset_type: RwaAssetType;
+}
+
+export interface TokenizedMarketData {
+  current_price: number;
+  market_cap: number;
+  total_volume: number;
+  price_change_percentage_24h: number;
+  last_updated: string; // ISO timestamp
+  sparkline_in_7d?: { price: number[] };
+}
+
+// GET /rwas/markets
+export interface RwaMarket {
+  id: string;
+  symbol: string;
+  name: string;
+  asset_type: RwaAssetType;
+  image: string;
+  tokenized_market_data?: TokenizedMarketData;
+}
+
+export interface RwaToken {
+  id: string;
+  symbol: string;
+  name: string;
+  platforms: Record<string, string>;
+  issuer_details: { id: string; name: string };
+}
+
+// GET /rwas/{id}?tokens=true
+export interface RwaDetail {
+  id: string;
+  symbol: string;
+  name: string;
+  asset_type: RwaAssetType;
+  image: { thumb: string; small: string; large: string };
+  web_slug: string;
+  tokens: RwaToken[];
+  tokenized_market_data?: TokenizedMarketData;
+  last_updated: string;
+}
+
+// GET /onchain/simple/networks/solana/token_price/{addresses}
+export interface CgOnchainTokenPriceResponse {
+  data: {
+    id: string;
+    type: "simple_token_price";
+    attributes: {
+      token_prices: Record<string, string | null>;
+    };
+  };
+}
+
+export interface FinnhubQuote {
+  c: number;
+  d: number | null;
+  dp: number | null;
+  h: number;
+  l: number;
+  o: number;
+  pc: number;
+  t: number;
+}
+
+// GET /api/v1/stock/market-status?exchange=US
+export interface FinnhubMarketStatus {
+  exchange: string;
+  holiday: string | null;
+  isOpen: boolean;
+  session: string | null;
+  t: number;
+  timezone: string;
+}
+
+export type JupRouter = "metis" | "jupiterz" | "dflow" | "okx";
+
+// GET https://api.jup.ag/swap/v2/order
+export interface JupOrderResponse {
+  mode: "ultra" | "manual";
+  inputMint: string;
+  outputMint: string;
+  inAmount: string;
+  outAmount: string;
+  inUsdValue?: number;
+  outUsdValue?: number;
+  priceImpact?: number;
+  otherAmountThreshold: string;
+  slippageBps: number;
+  feeBps?: number;
+  feeMint?: string;
+  router: JupRouter;
+  transaction: string | null;
+  transactionVersion?: 0 | 1;
+  lastValidBlockHeight?: string;
+  requestId: string;
+  gasless?: boolean;
+  quoteId?: string;
+  maker?: string;
+  expireAt?: string;
+  errorCode?: number;
+  errorMessage?: string;
+}
+
+// POST https://api.jup.ag/swap/v2/execute
+export interface JupExecuteResponse {
+  status: "Success" | "Failed";
+  signature?: string;
+  code: number;
+  totalInputAmount?: string;
+  totalOutputAmount?: string;
+  inputAmountResult?: string;
+  outputAmountResult?: string;
+  slot?: string;
+  error?: string;
+}
+
+// GET https://api.jup.ag/price/v3?ids=...
+export interface JupPriceV3Entry {
+  usdPrice: number;
+  decimals: number;
+  liquidity: number;
+  priceChange24h: number;
+  blockId: number;
+  createdAt: string;
+}
+export type JupPriceV3Response = Record<string, JupPriceV3Entry>;
+
+export type Side = "buy" | "sell";
+
+export const TRADE_SIZES_USD = [1_000, 10_000, 50_000] as const;
+export const SCREENER_SIZE_USD = 10_000;
+
+export type MarketState = "open" | "extended" | "closed" | "overnight";
+
+export type GapKind = "premium" | "vs_extended" | "vs_last_close";
+
+export type ReferenceSource = "finnhub" | "cache" | "mock";
+
+export interface ReferencePrice {
+  symbol: string;
+  price: number;
+  kind: GapKind;
+  source: ReferenceSource;
+  asOf: number;
+}
+
+// One tracked asset = one Solana token of an RWA. keyed by mint
+export interface Asset {
+  mint: string;
+  rwaId: string;
+  tokenId: string;
+  name: string;
+  tokenSymbol: string;
+  referenceSymbol: string;
+  assetType: RwaAssetType;
+  image: string;
+  issuer: string;
+  decimals: number | null;
+  tradable: boolean;
+  untradableReason?: UntradableReason;
+  multiplier: number;
+  multiplierUpdatedAt: number | null;
+}
+
+// Stored by the cron job in D1 (one row per asset per run). keyed by mint; nullable reference
+export interface Snapshot {
+  mint: string;
+  rwaId: string;
+  ts: number;
+  referencePrice: number | null;
+  referenceSource: ReferenceSource | null;
+  gapBps: number | null;
+  gapKind: GapKind | null;
+  marketState: MarketState;
+  liquidityUsd: number | null;
+  onchainPerShare: number;
+  multiplier: number;
+}
+
+// One Jupiter quote at a given size.
+export interface QuoteAtSize {
+  sizeUsd: number;
+  side: Side;
+  executablePrice: number;
+  realizedGapBps: number | null;
+  impactBps: number;
+  feeBps: number | null;
+  slippageToleranceBps: number;
+  minReceived: string;
+  router: JupRouter;
+  quotedAt: number;
+  expireAt: number | null;
+  lastValidBlockHeight: string | null;
+}
+
+// CoinGecko on-chain price vs live Jupiter quote. Computed per request
+export interface DivergenceCheck {
+  cgPrice: number;
+  quotePrice: number;
+  divergenceBps: number;
+  thresholdBps: number;
+  stale: boolean;
+}

@@ -57,13 +57,7 @@ function toMintInfo(
     (e) => e.extension === SCALED_UI_EXTENSION,
   ) as ScaledUiAmountExtension | undefined;
 
-  if (!scaled)
-    return {
-      decimals,
-      multiplier: 1,
-      pendingMultiplier: null,
-      pendingAt: null,
-    };
+  if (!scaled) return { decimals, multiplier: 1, pendingMultiplier: null };
 
   const current = Number(scaled.state.multiplier);
   const next = Number(scaled.state.newMultiplier);
@@ -71,17 +65,15 @@ function toMintInfo(
 
   if (nowSec >= effectiveAt) {
     return next > 0
-      ? { decimals, multiplier: next, pendingMultiplier: null, pendingAt: null }
+      ? { decimals, multiplier: next, pendingMultiplier: null }
       : null;
   }
-  return current > 0
-    ? {
-        decimals,
-        multiplier: current,
-        pendingMultiplier: next,
-        pendingAt: effectiveAt,
-      }
-    : null;
+  if (!(current > 0 && next > 0)) return null;
+  return {
+    decimals,
+    multiplier: current,
+    pendingMultiplier: { value: next, effectiveAt },
+  };
 }
 
 export async function getMintInfos(

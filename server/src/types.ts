@@ -167,8 +167,8 @@ export interface Asset {
   tradable: boolean;
   untradableReason?: UntradableReason;
   multiplier: number;
+  pendingMultiplier: PendingMultiplier | null;
   multiplierUpdatedAt: number | null;
-  // pendingMultiplier;
 }
 
 // Stored by the cron job in D1 (one row per asset per run). keyed by mint; nullable reference
@@ -214,6 +214,7 @@ export interface DivergenceCheck {
 export type RpcResponse<T> =
   { result: T } | { error: { code: number; message: string } };
 
+// getMultipleAccounts (encoding: jsonParsed)
 export interface ParsedAccount {
   data:
     | {
@@ -240,6 +241,10 @@ export interface ScaledUiAmountExtension {
 export interface MintInfo {
   decimals: number;
   multiplier: number;
-  pendingMultiplier: number | null;
-  pendingAt: number | null;
+  pendingMultiplier: PendingMultiplier | null;
+}
+
+export interface PendingMultiplier {
+  value: number;
+  effectiveAt: number;
 }

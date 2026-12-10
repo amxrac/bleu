@@ -95,6 +95,7 @@ export function toSolanaAssets(detail: RwaDetail): Asset[] {
       tradable: false,
       untradableReason: "decimals_unknown",
       multiplier: 1,
+      pendingMultiplier: null,
       multiplierUpdatedAt: null,
     });
   }

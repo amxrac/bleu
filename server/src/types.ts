@@ -192,7 +192,7 @@ export interface Snapshot {
   referenceSource: ReferenceSource | null;
   gapBps: number | null;
   gapKind: GapKind | null;
-  marketState: MarketState;
+  marketState: MarketState | null;
   liquidityUsd: number | null;
   onchainPerShare: number;
   multiplier: number;

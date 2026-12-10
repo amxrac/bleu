@@ -9,7 +9,6 @@ import type {
 } from "../types";
 
 const REFERENCE_FRESH_SEC = 15 * 60;
-const BPS = 10_000;
 
 export function toGapKind(
   marketState: MarketState | null,

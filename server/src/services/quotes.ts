@@ -5,10 +5,10 @@ import type {
   QuoteResult,
   Side,
 } from "../types";
+import { bpsChange } from "../lib/bps";
 
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const USDC_DECIMALS = 6;
-const BPS = 10_000;
 const JUPITER_MIN_INTERVAL_MS = 1_000;
 const MID_BUY_SIZE_USD = 1_000;
 
@@ -112,12 +112,11 @@ async function quoteAtSize(
       realizedGapBps:
         referencePrice === null
           ? null
-          : ((executablePrice - referencePrice) / referencePrice) * BPS,
+          : bpsChange(referencePrice, executablePrice),
       impactBps:
         onchainPerShare === null
           ? null
-          : (Math.abs(onchainPerShare - executablePrice) / onchainPerShare) *
-            BPS,
+          : Math.abs(bpsChange(onchainPerShare, executablePrice)),
       feeBps: order.feeBps ?? null,
       slippageToleranceBps: order.slippageBps,
       minReceived: order.otherAmountThreshold,

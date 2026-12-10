@@ -1,6 +1,6 @@
 import type { DivergenceCheck } from "../types";
+import { bpsChange } from "../lib/bps";
 
-const BPS = 10_000;
 const DIVERGENCE_THRESHOLD_BPS = 100;
 
 // cgPrice: CoinGecko price, USD per raw token (not divided by the multiplier).
@@ -13,7 +13,7 @@ export function checkDivergence(
 ): DivergenceCheck | null {
   if (cgPrice === null) return null;
 
-  const divergenceBps = ((quotePrice - cgPrice) / cgPrice) * BPS;
+  const divergenceBps = bpsChange(cgPrice, quotePrice);
   return {
     cgPrice,
     quotePrice,

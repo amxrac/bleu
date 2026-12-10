@@ -7,6 +7,7 @@ import type {
   Side,
   Snapshot,
 } from "../types";
+import { bpsChange } from "../lib/bps";
 
 const REFERENCE_FRESH_SEC = 15 * 60;
 
@@ -36,7 +37,7 @@ export function computePremium(
   return {
     onchainPerShare,
     multiplier,
-    gapBps: ((onchainPerShare - reference.price) / reference.price) * BPS,
+    gapBps: bpsChange(reference.price, onchainPerShare),
     gapKind: toGapKind(marketState, reference, nowSec),
   };
 }

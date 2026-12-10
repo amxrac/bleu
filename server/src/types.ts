@@ -201,6 +201,8 @@ export interface Snapshot {
   liquidityUsd: number | null;
   onchainPerShare: number;
   multiplier: number;
+  referenceAsOf: number | null;
+  cgRawPrice: number | null;
 }
 
 // One Jupiter quote at a given size.

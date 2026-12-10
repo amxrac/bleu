@@ -205,17 +205,29 @@ export interface Snapshot {
 export interface QuoteAtSize {
   sizeUsd: number;
   side: Side;
-  executablePrice: number;
+  executablePrice: number; // USD per underlying share (multiplier applied)
   realizedGapBps: number | null;
-  impactBps: number;
+  impactBps: number | null;
   feeBps: number | null;
   slippageToleranceBps: number;
   minReceived: string;
   router: JupRouter;
   quotedAt: number;
-  expireAt: number | null;
+  expireAt: string | null;
   lastValidBlockHeight: string | null;
 }
+
+export type QuoteFailureReason = "no_route" | "request_failed";
+
+export type QuoteResult =
+  | { ok: true; quote: QuoteAtSize }
+  | {
+      ok: false;
+      sizeUsd: number;
+      side: Side;
+      reason: QuoteFailureReason;
+      message: string;
+    };
 
 // CoinGecko on-chain price vs live Jupiter quote. Computed per request
 export interface DivergenceCheck {

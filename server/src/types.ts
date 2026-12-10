@@ -80,6 +80,19 @@ export interface FinnhubMarketStatus {
   timezone: string;
 }
 
+export interface FinnhubMarketHoliday {
+  eventName: string;
+  atDate: string;
+  tradingHour: string;
+  postMarket: string;
+}
+
+export interface FinnhubMarketHolidayResponse {
+  data: FinnhubMarketHoliday[];
+  exchange: string;
+  timezone: string;
+}
+
 export type JupRouter = "metis" | "jupiterz" | "dflow" | "okx";
 
 // GET https://api.jup.ag/swap/v2/order
@@ -142,12 +155,11 @@ export type MarketState = "open" | "extended" | "closed" | "overnight";
 
 export type GapKind = "premium" | "vs_extended" | "vs_last_close";
 
-export type ReferenceSource = "finnhub" | "cache" | "mock";
+export type ReferenceSource = "finnhub" | "cache";
 
 export interface ReferencePrice {
   symbol: string;
   price: number;
-  kind: GapKind;
   source: ReferenceSource;
   asOf: number;
 }

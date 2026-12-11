@@ -203,6 +203,8 @@ export interface Snapshot {
   multiplier: number;
   referenceAsOf: number | null;
   cgRawPrice: number | null;
+  exitBps: number | null;
+  exitFailure: QuoteFailureReason | null;
 }
 
 // One Jupiter quote at a given size.

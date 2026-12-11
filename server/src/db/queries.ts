@@ -5,6 +5,7 @@ import type {
   RwaAssetType,
   Snapshot,
   UntradableReason,
+  QuoteFailureReason,
 } from "../types";
 
 interface AssetRow {
@@ -42,11 +43,13 @@ interface SnapshotRow {
   onchain_per_share: number;
   multiplier: number;
   cg_raw_price: number | null;
+  exit_bps: number | null;
+  exit_failure: QuoteFailureReason | null;
 }
 
 const SNAPSHOT_COLUMNS =
   "mint, ts, rwa_id, reference_price, reference_source, reference_as_of, gap_bps, gap_kind, " +
-  "market_state, liquidity_usd, onchain_per_share, multiplier, cg_raw_price";
+  "market_state, liquidity_usd, onchain_per_share, multiplier, cg_raw_price, exit_bps, exit_failure";
 
 function toAsset(row: AssetRow): Asset {
   const pendingMultiplier =
@@ -93,6 +96,8 @@ function toSnapshot(row: SnapshotRow): Snapshot {
     onchainPerShare: row.onchain_per_share,
     multiplier: row.multiplier,
     cgRawPrice: row.cg_raw_price,
+    exitBps: row.exit_bps,
+    exitFailure: row.exit_failure,
   };
 }
 
@@ -111,6 +116,8 @@ function snapshotValues(s: Snapshot) {
     s.onchainPerShare,
     s.multiplier,
     s.cgRawPrice,
+    s.exitBps,
+    s.exitFailure,
   ];
 }
 
@@ -168,6 +175,13 @@ export async function loadAsset(
     .bind(mint)
     .first<AssetRow>();
   return row ? toAsset(row) : null;
+}
+
+export async function loadAssets(db: D1Database): Promise<Asset[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM assets ORDER BY mint")
+    .all<AssetRow>();
+  return results.map(toAsset);
 }
 
 export async function saveReferencePrices(

@@ -1,5 +1,6 @@
-import { bindings, defineConfig, triggers } from "cf/config"; // CHANGED: import bindings + triggers
+import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+import { CRONS } from "./src/crons";
 
 export default defineConfig({
   worker: {
@@ -13,6 +14,8 @@ export default defineConfig({
       JUP_API_KEY: bindings.secret(),
       SOLANA_RPC_URL: bindings.secret(),
     },
-    triggers: [triggers.scheduled({ schedule: "*/5 * * * *" })],
+    triggers: Object.values(CRONS).map((schedule) =>
+      triggers.scheduled({ schedule }),
+    ),
   },
 });

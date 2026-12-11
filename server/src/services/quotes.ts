@@ -6,11 +6,13 @@ import type {
   Side,
 } from "../types";
 import { bpsChange } from "../lib/bps";
+import { sleep } from "../lib/sleep";
 
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const USDC_DECIMALS = 6;
-const JUPITER_MIN_INTERVAL_MS = 1_000;
 const MID_BUY_SIZE_USD = 1_000;
+
+export const JUPITER_MIN_INTERVAL_MS = 1_000;
 
 export interface QuoteToken {
   mint: string;
@@ -27,8 +29,6 @@ export interface QuotePrices {
 type RoutedOrder =
   | { ok: true; order: JupOrderResponse; rawPrice: number }
   | { ok: false; reason: QuoteFailureReason; message: string };
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function routeOrder(
   apiKey: string,

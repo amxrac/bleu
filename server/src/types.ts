@@ -281,3 +281,34 @@ export interface PendingMultiplier {
   value: number;
   effectiveAt: number;
 }
+
+export type HistoryRange = "24h" | "7d";
+
+export interface ScreenerRow {
+  asset: Asset;
+  snapshot: Snapshot | null;
+}
+
+export interface AssetDetail {
+  asset: Asset;
+  snapshot: Snapshot | null;
+  live: boolean;
+  liveError: string | null;
+  divergence: DivergenceCheck | null;
+  alsoOn: Asset[];
+}
+
+export interface HistoryResponse {
+  mint: string;
+  range: HistoryRange;
+  points: Snapshot[];
+}
+
+export interface QuotesResponse {
+  mint: string;
+  side: Side;
+  snapshotTs: number;
+  live: boolean;
+  quotes: QuoteResult[];
+  divergence: DivergenceCheck | null;
+}

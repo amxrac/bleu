@@ -46,3 +46,26 @@ export function capturableSide(gapBps: number | null): Side | null {
   if (gapBps === null || gapBps === 0) return null;
   return gapBps > 0 ? "sell" : "buy";
 }
+
+// Snapshot fields shared by the mid cron and live snapshots; the exit quote is added by the caller
+export function buildSnapshot(
+  asset: Asset,
+  midRawPrice: number,
+  reference: ReferencePrice | null,
+  marketState: MarketState | null,
+  cgRawPrice: number | null,
+  ts: number,
+): Omit<Snapshot, "exitBps" | "exitFailure"> {
+  return {
+    mint: asset.mint,
+    rwaId: asset.rwaId,
+    ts,
+    referencePrice: reference?.price ?? null,
+    referenceSource: reference?.source ?? null,
+    referenceAsOf: reference?.asOf ?? null,
+    marketState,
+    liquidityUsd: null,
+    cgRawPrice,
+    ...computePremium(asset, midRawPrice, reference, marketState, ts),
+  };
+}

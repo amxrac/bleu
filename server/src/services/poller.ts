@@ -25,7 +25,7 @@ import {
 } from "../types";
 import { discoverAssets, effectiveMultiplier } from "./assets";
 import { getMarketState } from "./market-state";
-import { capturableSide, computePremium } from "./premium";
+import { buildSnapshot, capturableSide } from "./premium";
 import {
   getMidPrice,
   getQuotes,
@@ -132,35 +132,22 @@ async function runMids(env: Bindings, half: 0 | 1): Promise<void> {
     }
 
     const reference = references[asset.referenceSymbol] ?? null;
-    const cgRawPrice = cgPrices[asset.mint] ?? null;
-    const premium = computePremium(
+    const base = buildSnapshot(
       asset,
       mid.midRawPrice,
       reference,
       marketState,
+      cgPrices[asset.mint] ?? null,
       ts,
     );
     const exit = await quoteExit(
       env.JUP_API_KEY,
       token,
-      premium.gapBps,
+      base.gapBps,
       mid.midRawPrice,
-      reference?.price ?? null,
+      base.referencePrice,
     );
-
-    snapshots.push({
-      mint: asset.mint,
-      rwaId: asset.rwaId,
-      ts,
-      referencePrice: reference?.price ?? null,
-      referenceSource: reference?.source ?? null,
-      referenceAsOf: reference?.asOf ?? null,
-      marketState,
-      liquidityUsd: null,
-      cgRawPrice,
-      ...premium,
-      ...exit,
-    });
+    snapshots.push({ ...base, ...exit });
   }
 
   await saveSnapshots(env.DB, snapshots);

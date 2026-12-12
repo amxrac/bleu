@@ -13,9 +13,11 @@ const json = (code: string, message: string, status: ContentfulStatusCode) =>
   Response.json({ error: { code, message } } satisfies ApiError, { status });
 
 export const onError: ErrorHandler = (err) => {
-  if (err instanceof HTTPException)
+  if (err instanceof HTTPException) {
+    if (err.status === 404) return json("not_found", err.message, 404);
+    if (err.status >= 500) return json("unavailable", err.message, err.status);
     return json("request_error", err.message, err.status);
-
+  }
   if (
     err instanceof CoinGeckoError ||
     err instanceof FinnhubError ||

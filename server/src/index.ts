@@ -3,10 +3,12 @@ import { runScheduled } from "./services/poller";
 import type { Bindings } from "./env";
 import { notFound, onError } from "./middleware/error";
 import { health } from "./routes/health";
+import { assets } from "./routes/assets";
 
 const app = new Hono<{ Bindings: Bindings }>()
   .basePath("/api")
-  .route("/health", health);
+  .route("/health", health)
+  .route("/assets", assets);
 app.onError(onError);
 app.notFound(notFound);
 

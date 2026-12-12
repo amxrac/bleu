@@ -356,3 +356,26 @@ export async function deleteSnapshotsBefore(
     .run();
   return result.meta.changes;
 }
+
+export async function loadHealth(
+  db: D1Database,
+): Promise<{
+  assets: number;
+  lastPollAt: number | null;
+  lastSnapshotAt: number | null;
+}> {
+  const row = await db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM assets) AS assets,
+         (SELECT fetched_at FROM market_status WHERE id = 1) AS last_poll_at,
+         (SELECT MAX(ts) FROM latest_snapshots) AS last_snapshot_at`,
+    )
+    .first<{
+      assets: number;
+      last_poll_at: number | null;
+      last_snapshot_at: number | null;
+    }>();
+  const { assets, last_poll_at, last_snapshot_at } = row!;
+  return { assets, lastPollAt: last_poll_at, lastSnapshotAt: last_snapshot_at };
+}

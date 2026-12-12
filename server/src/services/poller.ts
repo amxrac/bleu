@@ -56,7 +56,6 @@ async function runPoll(env: Bindings): Promise<void> {
     env.FINNHUB_API_KEY,
     symbols,
   );
-  // null without a failure = Finnhub has no data for the symbol (e.g. pre-IPO); nothing to store
   const fresh = Object.values(prices).filter(
     (p): p is ReferencePrice => p !== null,
   );
@@ -66,8 +65,6 @@ async function runPoll(env: Bindings): Promise<void> {
     failed.map((f) => f.symbol),
   );
 
-  // All mints, not just primaries: non-primary detail pages need divergence too (≤100 mints = 1 call).
-  // On failure the previous rows stay; only divergence uses them
   const cgPrices = await getSolanaTokenPrices(
     env.COINGECKO_API_KEY,
     assets.map((a) => a.mint),
@@ -84,13 +81,11 @@ async function runPoll(env: Bindings): Promise<void> {
   );
 }
 
-// $10k exit on the capturable side; sized from the mid, so no CoinGecko price is needed
 async function quoteExit(
   apiKey: string,
   token: QuoteToken,
   gapBps: number | null,
   midRawPrice: number,
-  cgRawPrice: number | null,
   referencePrice: number | null,
 ): Promise<Pick<Snapshot, "exitBps" | "exitFailure">> {
   const side = capturableSide(gapBps);
@@ -99,7 +94,7 @@ async function quoteExit(
   await sleep(JUPITER_MIN_INTERVAL_MS);
   const [exit] = await getQuotes(apiKey, token, side, [SCREENER_SIZE_USD], {
     rawTokenPrice: midRawPrice,
-    onchainPerShare: cgRawPrice === null ? null : cgRawPrice / token.multiplier,
+    onchainPerShare: midRawPrice / token.multiplier,
     referencePrice,
   });
   return exit.ok
@@ -122,7 +117,6 @@ async function runMids(env: Bindings, half: 0 | 1): Promise<void> {
   const failed: string[] = [];
 
   for (const [i, asset] of assets.entries()) {
-    // tradable implies known decimals; the null check narrows the type
     if (!asset.tradable || asset.decimals === null) continue;
     if (i > 0) await sleep(JUPITER_MIN_INTERVAL_MS);
 
@@ -151,7 +145,6 @@ async function runMids(env: Bindings, half: 0 | 1): Promise<void> {
       token,
       premium.gapBps,
       mid.midRawPrice,
-      cgRawPrice,
       reference?.price ?? null,
     );
 
@@ -163,14 +156,13 @@ async function runMids(env: Bindings, half: 0 | 1): Promise<void> {
       referenceSource: reference?.source ?? null,
       referenceAsOf: reference?.asOf ?? null,
       marketState,
-      liquidityUsd: null, // no liquidity source yet
+      liquidityUsd: null,
       cgRawPrice,
       ...premium,
       ...exit,
     });
   }
 
-  // A mint whose mid failed keeps its previous latest row; the UI shows each row's age from ts
   await saveSnapshots(env.DB, snapshots);
   console.log(
     `mids[${half}]: ${snapshots.length}/${assets.length} snapshots` +
@@ -187,9 +179,6 @@ async function runDiscovery(env: Bindings): Promise<void> {
     rwaConfig.rwaIds,
   );
 
-  // saveAssets replaces the whole table, so keep the previous rows of RWAs that failed this run.
-  // Primary choice is per RWA, so merging new and previous rows can't create two primaries.
-  // One query for all assets instead of one per failed RWA (CoinGecko down = up to 20 failures)
   const failedIds = new Set(failed.map((f) => f.id));
   const kept =
     failedIds.size === 0
@@ -214,7 +203,6 @@ async function runDiscovery(env: Bindings): Promise<void> {
   console.log(`discovery: purged ${purged} snapshots`);
 }
 
-// Unexpected errors propagate so the invocation is recorded as failed in Workers logs
 export async function runScheduled(cron: string, env: Bindings): Promise<void> {
   switch (cron) {
     case CRONS.poll:

@@ -11,7 +11,7 @@
   "license": "ISC",
   "type": "commonjs",
   "workspaces": [
-    "server"
+    "server", "web"
   ],
   "devDependencies": {
     "prettier": "^3.10.2"

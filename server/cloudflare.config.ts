@@ -13,6 +13,7 @@ export default defineConfig({
       FINNHUB_API_KEY: bindings.secret(),
       JUP_API_KEY: bindings.secret(),
       SOLANA_RPC_URL: bindings.secret(),
+      ALLOWED_ORIGINS: bindings.text("http://localhost:5173"),
     },
     // must match src/crons.ts
     triggers: [

@@ -4,4 +4,5 @@ export type Bindings = {
   FINNHUB_API_KEY: string;
   JUP_API_KEY: string;
   SOLANA_RPC_URL: string;
+  ALLOWED_ORIGINS: string;
 };

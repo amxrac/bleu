@@ -1,9 +1,11 @@
 import {
   loadCgPrices,
+  loadLatestSnapshot,
   loadMarketState,
   loadReferencePrices,
 } from "../db/queries";
 import type { Bindings } from "../env";
+import { createCache } from "../lib/cache";
 import type { Asset, Snapshot } from "../types";
 import { effectiveMultiplier } from "./assets";
 import { buildSnapshot } from "./premium";
@@ -14,10 +16,7 @@ const LIVE_TTL_MS = 30_000;
 type LiveResult =
   { ok: true; snapshot: Snapshot } | { ok: false; message: string };
 
-const cache = new Map<
-  string,
-  { expiresAt: number; result: Promise<LiveResult> }
->();
+const cached = createCache<LiveResult>(LIVE_TTL_MS);
 
 async function buildLive(env: Bindings, asset: Asset): Promise<LiveResult> {
   if (!asset.tradable || asset.decimals === null) {
@@ -54,14 +53,25 @@ async function buildLive(env: Bindings, asset: Asset): Promise<LiveResult> {
 }
 
 export function liveSnapshot(env: Bindings, asset: Asset): Promise<LiveResult> {
-  const now = Date.now();
-  const hit = cache.get(asset.mint);
-  if (hit && hit.expiresAt > now) return hit.result;
-
-  const result = buildLive(env, asset);
-  cache.set(asset.mint, { expiresAt: now + LIVE_TTL_MS, result });
-  result.catch(() => {
-    if (cache.get(asset.mint)?.result === result) cache.delete(asset.mint);
-  });
-  return result;
+  return cached(asset.mint, () => buildLive(env, asset));
 }
+
+export async function resolveSnapshot(
+  env: Bindings,
+  asset: Asset,
+): Promise<{
+  snapshot: Snapshot | null;
+  live: boolean;
+  liveError: string | null;
+}> {
+  const stored = await loadLatestSnapshot(env.DB, asset.mint);
+  if (stored) return { snapshot: stored, live: false, liveError: null };
+
+  const live = await liveSnapshot(env, asset);
+  return live.ok
+    ? { snapshot: live.snapshot, live: true, liveError: null }
+    : { snapshot: null, live: true, liveError: live.message };
+}
+
+export const midRawPrice = (snapshot: Snapshot): number =>
+  snapshot.onchainPerShare * snapshot.multiplier;

@@ -1,18 +1,18 @@
 import { getOrder, JupiterError } from "../clients/jupiter";
+import { bpsChange } from "../lib/bps";
+import { sleep } from "../lib/sleep";
 import type {
+  JupOrderRequest,
   JupOrderResponse,
   QuoteFailureReason,
   QuoteResult,
   Side,
 } from "../types";
-import { bpsChange } from "../lib/bps";
-import { sleep } from "../lib/sleep";
 
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const USDC_DECIMALS = 6;
-const MID_BUY_SIZE_USD = 1_000;
-
 export const JUPITER_MIN_INTERVAL_MS = 1_000;
+const MID_BUY_SIZE_USD = 1_000;
 
 export interface QuoteToken {
   mint: string;
@@ -30,18 +30,50 @@ type RoutedOrder =
   | { ok: true; order: JupOrderResponse; rawPrice: number }
   | { ok: false; reason: QuoteFailureReason; message: string };
 
+export function orderAmount(
+  token: QuoteToken,
+  side: Side,
+  sizeUsd: number,
+  rawTokenPrice: number,
+): string | null {
+  if (side === "buy") return String(Math.round(sizeUsd * 10 ** USDC_DECIMALS));
+  const tokenUnits = Math.floor(
+    (sizeUsd / rawTokenPrice) * 10 ** token.decimals,
+  );
+  return tokenUnits > 0 ? String(tokenUnits) : null;
+}
+
+export function orderRequest(
+  mint: string,
+  side: Side,
+  amount: string,
+  taker?: string,
+): JupOrderRequest {
+  return side === "buy"
+    ? { inputMint: USDC_MINT, outputMint: mint, amount, taker }
+    : { inputMint: mint, outputMint: USDC_MINT, amount, taker };
+}
+
+export function rawPriceFromOrder(
+  order: JupOrderResponse,
+  side: Side,
+  decimals: number,
+): number {
+  const usdcAmount = Number(side === "buy" ? order.inAmount : order.outAmount);
+  const tokenAmount = Number(side === "buy" ? order.outAmount : order.inAmount);
+  return usdcAmount / 10 ** USDC_DECIMALS / (tokenAmount / 10 ** decimals);
+}
+
 async function routeOrder(
   apiKey: string,
   token: QuoteToken,
   side: Side,
   amount: string,
 ): Promise<RoutedOrder> {
-  const request =
-    side === "buy"
-      ? { inputMint: USDC_MINT, outputMint: token.mint, amount }
-      : { inputMint: token.mint, outputMint: USDC_MINT, amount };
-
-  const order = await getOrder(apiKey, request).catch((err: Error) => err);
+  const order = await getOrder(
+    apiKey,
+    orderRequest(token.mint, side, amount),
+  ).catch((err: Error) => err);
   if (order instanceof JupiterError && order.status === 400) {
     return { ok: false, reason: "no_route", message: order.message };
   }
@@ -56,12 +88,11 @@ async function routeOrder(
     };
   }
 
-  const usdcAmount = Number(side === "buy" ? order.inAmount : order.outAmount);
-  const tokenAmount = Number(side === "buy" ? order.outAmount : order.inAmount);
-  const rawPrice =
-    usdcAmount / 10 ** USDC_DECIMALS / (tokenAmount / 10 ** token.decimals);
-
-  return { ok: true, order, rawPrice };
+  return {
+    ok: true,
+    order,
+    rawPrice: rawPriceFromOrder(order, side, token.decimals),
+  };
 }
 
 async function quoteAtSize(
@@ -71,23 +102,15 @@ async function quoteAtSize(
   sizeUsd: number,
   prices: QuotePrices,
 ): Promise<QuoteResult> {
-  let amount: string;
-  if (side === "buy") {
-    amount = String(Math.round(sizeUsd * 10 ** USDC_DECIMALS));
-  } else {
-    const tokenUnits = Math.floor(
-      (sizeUsd / prices.rawTokenPrice) * 10 ** token.decimals,
-    );
-    if (tokenUnits <= 0)
-      return {
-        ok: false,
-        sizeUsd,
-        side,
-        reason: "no_route",
-        message: "Size rounds to zero tokens",
-      };
-    amount = String(tokenUnits);
-  }
+  const amount = orderAmount(token, side, sizeUsd, prices.rawTokenPrice);
+  if (amount === null)
+    return {
+      ok: false,
+      sizeUsd,
+      side,
+      reason: "no_route",
+      message: "Size rounds to zero tokens",
+    };
 
   const routed = await routeOrder(apiKey, token, side, amount);
   if (!routed.ok)

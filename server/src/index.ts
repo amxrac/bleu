@@ -4,17 +4,18 @@ import type { Bindings } from "./env";
 import { notFound, onError } from "./middleware/error";
 import { health } from "./routes/health";
 import { assets } from "./routes/assets";
+import { swap } from "./routes/swap";
 
 const app = new Hono<{ Bindings: Bindings }>()
   .basePath("/api")
   .route("/health", health)
-  .route("/assets", assets);
+  .route("/assets", assets)
+  .route("/swap", swap);
+
 app.onError(onError);
 app.notFound(notFound);
 
-app.get("/", (c) => {
-  return c.text("Hello Hono!");
-});
+export type AppType = typeof app;
 
 export default {
   fetch: app.fetch,

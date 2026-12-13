@@ -1,9 +1,8 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { validator } from "hono/validator";
 import {
-  loadAsset,
   loadAssetsByRwa,
-  loadLatestSnapshot,
   loadLatestSnapshots,
   loadPrimaryAssets,
   loadSnapshotHistory,
@@ -12,12 +11,11 @@ import type { Bindings } from "../env";
 import { createCache } from "../lib/cache";
 import { effectiveMultiplier } from "../services/assets";
 import { checkDivergence } from "../services/divergence";
-import { liveSnapshot } from "../services/live";
+import { midRawPrice, resolveSnapshot } from "../services/live";
 import { capturableSide } from "../services/premium";
 import { getQuotes } from "../services/quotes";
 import {
   TRADE_SIZES_USD,
-  type Asset,
   type AssetDetail,
   type HistoryRange,
   type HistoryResponse,
@@ -25,72 +23,48 @@ import {
   type QuotesResponse,
   type ScreenerRow,
   type Side,
-  type Snapshot,
 } from "../types";
+import {
+  checkSide,
+  checkSizeUsd,
+  requireAsset,
+  requireTradable,
+} from "./params";
 
-const MINT_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const HISTORY_RANGE_SEC: Record<HistoryRange, number> = {
   "24h": 24 * 60 * 60,
   "7d": 7 * 24 * 60 * 60,
 };
 const DEFAULT_HISTORY_RANGE: HistoryRange = "24h";
-const MAX_CUSTOM_SIZE_USD = 1_000_000;
 const QUOTES_TTL_MS = 20_000;
 
 const cachedQuotes = createCache<QuoteResult[]>(QUOTES_TTL_MS);
 
-async function requireAsset(db: D1Database, mint: string): Promise<Asset> {
-  if (!MINT_PATTERN.test(mint))
-    throw new HTTPException(400, { message: `Invalid mint address "${mint}"` });
-  const asset = await loadAsset(db, mint);
-  if (!asset)
-    throw new HTTPException(404, { message: `Asset ${mint} is not tracked` });
-  return asset;
-}
-
-function parseRange(range: string | undefined): HistoryRange {
-  if (range === undefined) return DEFAULT_HISTORY_RANGE;
-  if (Object.hasOwn(HISTORY_RANGE_SEC, range)) return range as HistoryRange;
-  throw new HTTPException(400, {
-    message: `range must be one of: ${Object.keys(HISTORY_RANGE_SEC).join(", ")}`,
-  });
-}
-
-function parseSide(side: string | undefined): Side | undefined {
-  if (side === undefined || side === "buy" || side === "sell") return side;
-  throw new HTTPException(400, { message: "side must be buy or sell" });
-}
-
-function parseSizeUsd(value: string | undefined): number | undefined {
-  if (value === undefined) return undefined;
-  const size = Number(value);
-  if (!Number.isFinite(size) || size <= 0 || size > MAX_CUSTOM_SIZE_USD) {
+const historyQuery = validator(
+  "query",
+  (query: { range?: string }): { range?: HistoryRange } => {
+    const { range } = query;
+    if (range === undefined || Object.hasOwn(HISTORY_RANGE_SEC, range))
+      return { range: range as HistoryRange };
     throw new HTTPException(400, {
-      message: `sizeUsd must be a number above 0 and at most ${MAX_CUSTOM_SIZE_USD}`,
+      message: `range must be one of: ${Object.keys(HISTORY_RANGE_SEC).join(", ")}`,
     });
-  }
-  return size;
-}
+  },
+);
 
-async function resolveSnapshot(
-  env: Bindings,
-  asset: Asset,
-): Promise<{
-  snapshot: Snapshot | null;
-  live: boolean;
-  liveError: string | null;
-}> {
-  const stored = await loadLatestSnapshot(env.DB, asset.mint);
-  if (stored) return { snapshot: stored, live: false, liveError: null };
-
-  const live = await liveSnapshot(env, asset);
-  return live.ok
-    ? { snapshot: live.snapshot, live: true, liveError: null }
-    : { snapshot: null, live: true, liveError: live.message };
-}
-
-const midRawPrice = (snapshot: Snapshot) =>
-  snapshot.onchainPerShare * snapshot.multiplier;
+const quotesQuery = validator(
+  "query",
+  (query: {
+    side?: string;
+    sizeUsd?: string;
+  }): { side?: Side; sizeUsd?: number } => ({
+    side: query.side === undefined ? undefined : checkSide(query.side),
+    sizeUsd:
+      query.sizeUsd === undefined
+        ? undefined
+        : checkSizeUsd(Number(query.sizeUsd)),
+  }),
+);
 
 export const assets = new Hono<{ Bindings: Bindings }>()
   .get("/", async (c) => {
@@ -125,8 +99,8 @@ export const assets = new Hono<{ Bindings: Bindings }>()
     } satisfies AssetDetail);
   })
 
-  .get("/:mint/history", async (c) => {
-    const range = parseRange(c.req.query("range"));
+  .get("/:mint/history", historyQuery, async (c) => {
+    const range = c.req.valid("query").range ?? DEFAULT_HISTORY_RANGE;
     const asset = await requireAsset(c.env.DB, c.req.param("mint"));
     const since = Math.floor(Date.now() / 1000) - HISTORY_RANGE_SEC[range];
     const points = await loadSnapshotHistory(c.env.DB, asset.mint, since);
@@ -137,15 +111,10 @@ export const assets = new Hono<{ Bindings: Bindings }>()
     } satisfies HistoryResponse);
   })
 
-  .get("/:mint/quotes", async (c) => {
-    const requestedSide = parseSide(c.req.query("side"));
-    const sizeUsd = parseSizeUsd(c.req.query("sizeUsd"));
+  .get("/:mint/quotes", quotesQuery, async (c) => {
+    const { side: requestedSide, sizeUsd } = c.req.valid("query");
     const asset = await requireAsset(c.env.DB, c.req.param("mint"));
-    if (!asset.tradable || asset.decimals === null) {
-      throw new HTTPException(409, {
-        message: `Not tradable: ${asset.untradableReason ?? "unknown reason"}`,
-      });
-    }
+    const decimals = requireTradable(asset);
 
     const { snapshot, live, liveError } = await resolveSnapshot(c.env, asset);
     if (!snapshot)
@@ -163,7 +132,7 @@ export const assets = new Hono<{ Bindings: Bindings }>()
     const mid = midRawPrice(snapshot);
     const token = {
       mint: asset.mint,
-      decimals: asset.decimals,
+      decimals,
       multiplier: effectiveMultiplier(asset, Math.floor(Date.now() / 1000)),
     };
 

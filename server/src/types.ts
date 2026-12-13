@@ -312,3 +312,37 @@ export interface QuotesResponse {
   quotes: QuoteResult[];
   divergence: DivergenceCheck | null;
 }
+
+// POST /api/swap/order body
+export interface SwapOrderRequest {
+  mint: string;
+  side: Side;
+  sizeUsd: number;
+  taker: string;
+  seenPrice?: number;
+}
+
+export interface PriceDrift {
+  seenPrice: number;
+  newPrice: number;
+  driftBps: number;
+  thresholdBps: number;
+  drifted: boolean;
+}
+
+export interface SwapOrderResponse {
+  requestId: string;
+  transaction: string;
+  lastValidBlockHeight: string | null;
+  expireAt: string | null;
+  router: JupRouter;
+  side: Side;
+  inAmount: string;
+  outAmount: string;
+  minReceived: string;
+  slippageToleranceBps: number;
+  feeBps: number | null;
+  executablePrice: number;
+  quotedAt: number;
+  drift: PriceDrift | null;
+}

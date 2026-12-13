@@ -13,7 +13,11 @@ const app = new Hono<{ Bindings: Bindings }>()
     "*",
     cors({
       origin: (origin, c) =>
-        c.env.ALLOWED_ORIGINS.split(",").includes(origin) ? origin : null,
+        c.env.ALLOWED_ORIGINS.split(",")
+          .map((o: string) => o.trim())
+          .includes(origin)
+          ? origin
+          : null,
       allowMethods: ["GET", "POST"],
       allowHeaders: ["Content-Type"],
       exposeHeaders: ["Retry-After"],

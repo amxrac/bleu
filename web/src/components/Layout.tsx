@@ -37,6 +37,9 @@ export function Layout() {
           </p>
           <nav className={styles.footEnd} aria-label="Footer">
             <NavLink className={styles.footLink} to="/how-it-works" end>How it works &amp; FAQs</NavLink>
+            <a className={styles.footLink} href="https://github.com/amxrac/bleu/issues/new" target="_blank" rel="noreferrer">
+              Feedback / Report an issue<span className="sr-only"> (opens in a new tab)</span>
+            </a>
             <a className={styles.gh} href="https://github.com/amxrac/bleu" target="_blank" rel="noreferrer" aria-label="View source on GitHub (opens in a new tab)">
               <img className={styles.ghLight} src="/GitHub_Invertocat_Black.svg" alt="" width={16} height={16} />
               <img className={styles.ghDark} src="/GitHub_Invertocat_White.svg" alt="" width={16} height={16} />

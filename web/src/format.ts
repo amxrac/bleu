@@ -14,6 +14,13 @@ export function formatBps(bps: number): string {
   return "0";
 }
 
+export function formatBpsAsPercent(bps: number): string {
+  const pct = (Math.abs(bps) / 100).toFixed(2);
+  if (bps > 0) return `+${pct}%`;
+  if (bps < 0) return `−${pct}%`;
+  return "0.00%";
+}
+
 export function formatAge(seconds: number): string {
   if (seconds < 60) return `${Math.max(0, Math.round(seconds))} s ago`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;

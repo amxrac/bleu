@@ -9,6 +9,7 @@ import { Layout } from './components/Layout';
 import { Screener } from './pages/Screener';
 import { HowItWorks } from './pages/HowItWorks';
 import { AssetDetail } from './pages/AssetDetail';
+import { NotFound } from './pages/NotFound';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,6 +31,7 @@ createRoot(document.getElementById('root')!).render(
             <Route index element={<Screener />} />
             <Route path="how-it-works" element={<HowItWorks />} />
             <Route path="assets/:mint" element={<AssetDetail />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
       </BrowserRouter>

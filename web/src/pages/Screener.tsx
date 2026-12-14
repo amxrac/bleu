@@ -161,7 +161,8 @@ export function Screener() {
     footStatus = <span role="status">Loading stocks…</span>;
   } else if (data && visible.length > 0) {
     const untradable = visible.filter((row) => !row.asset.tradable).length;
-    footStatus = <span>Showing {visible.length} of {data.length} stocks{untradable > 0 && ` · ${untradable} untradable`}</span>;
+    const count = visible.length < data.length ? `Showing ${visible.length} of ${data.length}` : `${data.length} stocks`;
+    footStatus = <span>{count}{untradable > 0 && ` · ${untradable} untradable`}</span>;
   }
 
   return (
@@ -176,7 +177,7 @@ export function Screener() {
         </div>
         {newest && (
           <span className={styles.fresh} title={formatLocalTime(newest.ts)}>
-            Updated {formatAge(nowSec - newest.ts)} · mids and $10k exit quotes from Jupiter
+            Updated {formatAge(nowSec - newest.ts)}
           </span>
         )}
       </div>

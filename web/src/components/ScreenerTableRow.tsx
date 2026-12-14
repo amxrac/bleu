@@ -1,7 +1,7 @@
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { Asset, ScreenerRow, Snapshot, UntradableReason } from '@server/types';
-import { STALE_AFTER_SEC, formatAge, formatBps, formatLocalTime, formatUsd } from '../format';
+import { STALE_AFTER_SEC, formatAge, formatBps, formatLocalTime, formatUsd, formatBpsAsPercent } from '../format';
 import styles from './ScreenerTableRow.module.css';
 
 const UNTRADABLE_COPY: Record<UntradableReason, string> = {
@@ -25,7 +25,7 @@ function gapLabel(gapBps: number, gapKind: Snapshot['gapKind']): string {
     case 'vs_extended':
       return 'vs overnight/extended price (thin)';
     case 'vs_last_close':
-      return 'Implied move vs last close';
+      return 'vs last close';
     case null:
       return 'No reference';
   }
@@ -41,9 +41,9 @@ function TwoLine({ main, sub, mainClass, subTitle }: { main: ReactNode; sub: Rea
 }
 
 const Bps = ({ bps }: { bps: number }) => (
-  <>
+  <span title={formatBpsAsPercent(bps)}>
     {formatBps(bps)} <span className="unit">bps</span>
-  </>
+  </span>
 );
 
 function ExitCell({ asset, snapshot }: { asset: Asset; snapshot: Snapshot }) {

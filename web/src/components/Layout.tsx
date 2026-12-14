@@ -1,4 +1,4 @@
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, Outlet, useLocation, NavLink } from 'react-router';
 import { useEffect } from 'react';
 import { ThemeToggle } from './ThemeToggle';
 import styles from './Layout.module.css';
@@ -36,7 +36,7 @@ export function Layout() {
             <Link to="/how-it-works#risks">Read the risks</Link>
           </p>
           <nav className={styles.footEnd} aria-label="Footer">
-            <Link className={styles.footLink} to="/how-it-works">How it works &amp; FAQs</Link>
+            <NavLink className={styles.footLink} to="/how-it-works" end>How it works &amp; FAQs</NavLink>
             <a className={styles.gh} href="https://github.com/amxrac/bleu" target="_blank" rel="noreferrer" aria-label="View source on GitHub (opens in a new tab)">
               <img className={styles.ghLight} src="/GitHub_Invertocat_Black.svg" alt="" width={16} height={16} />
               <img className={styles.ghDark} src="/GitHub_Invertocat_White.svg" alt="" width={16} height={16} />

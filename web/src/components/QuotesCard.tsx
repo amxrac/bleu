@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { Asset, DivergenceCheck, QuoteResult, Side, Snapshot } from '@server/types';
 import { describeApiError } from '../api';
-import { UNTRADABLE_COPY, formatAge, formatLocalTime, formatSizeUsd, formatUsd } from '../format';
+import { UNTRADABLE_COPY, formatAge, formatLocalTime, formatSizeUsd, formatUsd, formatBpsAsUnsignedPercent } from '../format';
 import { useQuotes } from '../hooks/useAsset';
 import { GapLeft, TwoLine } from './NumericCells';
 import { Segmented } from './Segmented';
@@ -168,7 +168,7 @@ function QuoteRow({ result, snapshot, side, capturable, nowSec }: QuoteRowProps)
           <span className="price mono flat">—</span>
         ) : (
           <TwoLine
-            main={<span title={`${(Math.abs(quote.impactBps) / 100).toFixed(2)}%`}>{Math.round(Math.abs(quote.impactBps))} <span className="unit">bps</span></span>}
+            main={<span title={formatBpsAsUnsignedPercent(quote.impactBps)}>{Math.round(Math.abs(quote.impactBps))} <span className="unit">bps</span></span>}
             mainClass="price mono"
             sub="price impact"
           />

@@ -4,7 +4,7 @@ import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { VersionedTransaction } from '@solana/web3.js';
 import type { Asset, JupExecuteResponse, QuoteResult, Side, SwapOrderResponse } from '@server/types';
 import { ApiRequestError, api, describeApiError, toApiRequestError } from '../api';
-import { capturableSide, formatAge, formatLocalTime, formatSizeUsd, formatUsd } from '../format';
+import { capturableSide, formatAge, formatBpsAsUnsignedPercent, formatLocalTime, formatSizeUsd, formatUsd } from '../format';
 import { useSizedQuote } from '../hooks/useAsset';
 import { base64ToBytes, bytesToBase64, formatShares, orderDeadline, sharesFromRaw, usdcFromRaw } from '../trade';
 import { GapLeft } from './NumericCells';
@@ -20,7 +20,27 @@ const PRESETS_USD = [1_000, 10_000, 50_000];
 const MAX_SIZE_USD = 1_000_000;
 const DEBOUNCE_MS = 400;
 const CLOSE_MS = 270;
-const SOLSCAN_TX = 'https://solscan.io/tx/';
+const SOLSCAN = 'https://solscan.io';
+
+interface Notice {
+  text: string;
+  raw: string | null;
+}
+
+function walletErrorNotice(error: unknown, tokenSymbol: string): Notice {
+  const raw = error instanceof Error ? error.message : String(error);
+  const message = raw.toLowerCase();
+  if (['reject', 'denied', 'cancel'].some((word) => message.includes(word))) {
+    return { text: 'You cancelled in your wallet. Nothing was sent.', raw };
+  }
+  if (['simulat', 'revert'].some((word) => message.includes(word))) {
+    return {
+      text: `Your wallet's safety check says this swap would fail, usually because you don't hold enough ${tokenSymbol} (or USDC when buying) or SOL for fees. Nothing was sent.`,
+      raw,
+    };
+  }
+  return { text: "Your wallet couldn't sign this transaction. Nothing was sent. Try again, or try another wallet.", raw };
+}
 
 interface OrderInput {
   side: Side;
@@ -30,11 +50,12 @@ interface OrderInput {
 type Step =
   | { kind: 'form' }
   | { kind: 'ordering' }
-  | { kind: 'review'; input: OrderInput; order: SwapOrderResponse; driftAccepted: boolean; notice: string | null }
+  | { kind: 'review'; input: OrderInput; order: SwapOrderResponse; driftAccepted: boolean; notice: Notice | null }
   | { kind: 'signing'; input: OrderInput; order: SwapOrderResponse }
   | { kind: 'submitting'; input: OrderInput; order: SwapOrderResponse }
   | { kind: 'success'; input: OrderInput; order: SwapOrderResponse; result: JupExecuteResponse }
-  | { kind: 'failed'; input: OrderInput; order: SwapOrderResponse; message: string };
+  | { kind: 'failed'; input: OrderInput; order: SwapOrderResponse; reason: string }
+  | { kind: 'unconfirmed' };
 
 interface TradeDrawerProps {
   asset: Asset;
@@ -63,6 +84,7 @@ export function TradeDrawer({ asset, decimals, gapBps, onClose }: TradeDrawerPro
   const [side, setSide] = useState<Side>(capturable ?? 'buy');
   const [amountText, setAmountText] = useState('10,000');
   const [orderError, setOrderError] = useState<{ message: string; retryAtMs: number } | null>(null);
+  const [unconfirmedWarning, setUnconfirmedWarning] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current!;
@@ -74,9 +96,12 @@ export function TradeDrawer({ asset, decimals, gapBps, onClose }: TradeDrawerPro
     };
   }, []);
 
-  const busy = step.kind === 'signing' || step.kind === 'submitting';
+  const signAttempt = useRef(0);
+
+  const busy = step.kind === 'submitting';
   const close = () => {
     if (busy) return;
+    signAttempt.current += 1;
     setVisible(false);
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(onClose, reduceMotion ? 0 : CLOSE_MS);
@@ -105,19 +130,21 @@ export function TradeDrawer({ asset, decimals, gapBps, onClose }: TradeDrawerPro
       return;
     }
     if (!signTransaction) {
-      setStep({ kind: 'review', input, order, driftAccepted: true, notice: "This wallet can't sign transactions." });
+      setStep({ kind: 'review', input, order, driftAccepted: true, notice: { text: "This wallet can't sign transactions.", raw: null } });
       return;
     }
 
+    const attempt = ++signAttempt.current;
     setStep({ kind: 'signing', input, order });
     let signed: VersionedTransaction;
     try {
       signed = await signTransaction(VersionedTransaction.deserialize(base64ToBytes(order.transaction)));
     } catch (error) {
-      const reason = error instanceof Error ? ` ${error.message}` : '';
-      setStep({ kind: 'review', input, order, driftAccepted: true, notice: `Not signed.${reason} Nothing was sent.` });
+      if (attempt !== signAttempt.current) return;
+      setStep({ kind: 'review', input, order, driftAccepted: true, notice: walletErrorNotice(error, asset.tokenSymbol) });
       return;
     }
+    if (attempt !== signAttempt.current) return;
 
     setStep({ kind: 'submitting', input, order });
     try {
@@ -131,9 +158,13 @@ export function TradeDrawer({ asset, decimals, gapBps, onClose }: TradeDrawerPro
       if (!res.ok) throw await toApiRequestError(res);
       const result = await res.json();
       if (result.status === 'Success') setStep({ kind: 'success', input, order, result });
-      else setStep({ kind: 'failed', input, order, message: `${result.error ?? 'The swap failed on-chain.'} (code ${result.code})` });
+      else setStep({ kind: 'failed', input, order, reason: `${result.error ?? 'The swap failed on-chain.'} (code ${result.code}).` });
     } catch (error) {
-      setStep({ kind: 'failed', input, order, message: describeApiError(error as Error) });
+      if (error instanceof ApiRequestError && error.status < 500) {
+        setStep({ kind: 'failed', input, order, reason: `It wasn't submitted: ${describeApiError(error)}` });
+        return;
+      }
+      setStep({ kind: 'unconfirmed' });
     }
   }
 
@@ -151,6 +182,7 @@ export function TradeDrawer({ asset, decimals, gapBps, onClose }: TradeDrawerPro
         amountText={amountText}
         onAmount={setAmountText}
         orderError={orderError}
+        warning={unconfirmedWarning ? "Your last swap's result wasn't confirmed. Check your wallet before trading again." : null}
         ordering={step.kind === 'ordering'}
         gapBps={gapBps}
         onReview={(sizeUsd, seenPrice) => void requestOrder({ side, sizeUsd }, seenPrice)}
@@ -169,6 +201,21 @@ export function TradeDrawer({ asset, decimals, gapBps, onClose }: TradeDrawerPro
       />
     );
   } else if (step.kind === 'signing' || step.kind === 'submitting') {
+    if (step.kind === 'signing') {
+      const { input, order } = step;
+      action = (
+        <button
+          className="btn btn-secondary"
+          type="button"
+          onClick={() => {
+            signAttempt.current += 1;
+            setStep({ kind: 'review', input, order, driftAccepted: true, notice: { text: 'Cancelled. Nothing was sent.', raw: null } });
+          }}
+        >
+          Cancel
+        </button>
+      );
+    }
     body = (
       <div className={styles.center} role="status">
         <div className={styles.bigIcon}><span className={styles.spin} aria-hidden="true" /></div>
@@ -179,18 +226,43 @@ export function TradeDrawer({ asset, decimals, gapBps, onClose }: TradeDrawerPro
   } else if (step.kind === 'success') {
     body = <SuccessPanel asset={asset} decimals={decimals} order={step.order} result={step.result} />;
     action = <button className="btn btn-primary" type="button" onClick={close}>Done</button>;
-  } else {
+  } else if (step.kind === 'failed') {
     body = (
       <div className={styles.center} role="alert">
         <div className={`${styles.bigIcon} ${styles.bad}`} aria-hidden="true">✕</div>
         <h3>Swap didn't go through</h3>
-        <p>{step.message} Nothing was swapped; your funds are still in your wallet.</p>
+        <p>{step.reason} Nothing was swapped.</p>
       </div>
     );
     action = (
       <button className="btn btn-primary" type="button" onClick={() => void requestOrder(step.input, step.order.executablePrice)}>
         Get a new quote
       </button>
+    );
+  } else {
+    body = (
+      <div className={styles.center} role="alert">
+        <div className={styles.bigIcon} aria-hidden="true">?</div>
+        <h3>We couldn't confirm the result</h3>
+        <p>The transaction may still complete. Check your wallet or Solscan before trying again.</p>
+      </div>
+    );
+    action = (
+      <>
+        <a className="btn btn-primary" href={`${SOLSCAN}/account/${publicKey.toBase58()}`} target="_blank" rel="noreferrer">
+          Check my wallet ↗
+        </a>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          onClick={() => {
+            setUnconfirmedWarning(true);
+            setStep({ kind: 'form' });
+          }}
+        >
+          Back
+        </button>
+      </>
     );
   }
 
@@ -268,11 +340,12 @@ interface FormStepProps {
   amountText: string;
   onAmount: (text: string) => void;
   orderError: { message: string; retryAtMs: number } | null;
+  warning: string | null;
   ordering: boolean;
   onReview: (sizeUsd: number, seenPrice: number) => void;
 }
 
-function FormStep({ asset, capturable, gapBps, side, onSide, amountText, onAmount, orderError, ordering, onReview }: FormStepProps) {
+function FormStep({ asset, capturable, gapBps, side, onSide, amountText, onAmount, orderError, warning, ordering, onReview }: FormStepProps) {
   const amountId = useId();
   const errorId = useId();
   const parsed = parseSize(amountText);
@@ -304,6 +377,12 @@ function FormStep({ asset, capturable, gapBps, side, onSide, amountText, onAmoun
 
   return (
     <>
+      {warning && (
+        <div className={`${styles.callout} ${styles.warn}`} role="alert">
+          <span aria-hidden="true">⚠</span>
+          <div>{warning}</div>
+        </div>
+      )}
       <div className={styles.field}>
         <Segmented label="Side" options={SIDE_OPTIONS} value={side} onChange={onSide} />
         <span className={styles.hint}>{capturable ? `${capturable === 'sell' ? 'Selling' : 'Buying'} profits from the gap` : 'No gap to profit from'}</span>
@@ -353,8 +432,9 @@ function FormStep({ asset, capturable, gapBps, side, onSide, amountText, onAmoun
         <div className={`${styles.callout} ${styles.warn}`} role="status">
           <span aria-hidden="true">⚠</span>
           <div>
-            <strong>Price divergence</strong>
-            CoinGecko's pool price differs from Jupiter by {Math.round(divergence.divergenceBps)} bps. Check the price before you swap.
+            <strong>Prices disagree.</strong>
+            Another price source (CoinGecko's DEX pools) shows a price <strong className={styles.inline}>{formatBpsAsUnsignedPercent(divergence.divergenceBps)} different</strong> from
+            what you can trade here. That source may be outdated or thinly traded. The price above is what you'd actually get. Double-check before trading.
             <label>
               <input type="checkbox" checked={divergenceAck} onChange={(e) => setDivergenceAck(e.target.checked)} />
               I've checked the price and want to continue
@@ -414,7 +494,13 @@ function PreviewBox({ loading, error, result, fetchedAtSec, side, capturable, ga
     return (
       <div className={`${styles.callout} ${styles.err}`} role="alert">
         <span aria-hidden="true">!</span>
-        <div><strong>{result.reason === 'no_route' ? `No route for ${formatUsd(sizeUsd)}` : 'Quote unavailable'}</strong>{result.message}</div>
+        <div title={result.message}>
+          {result.reason === 'no_route' ? (
+            <><strong>No route for {formatUsd(sizeUsd)}</strong>Jupiter has no route for this size right now. Try a smaller amount.</>
+          ) : (
+            <><strong>Quote unavailable</strong>The quote request failed. Try again.</>
+          )}
+        </div>
       </div>
     );
   }
@@ -488,7 +574,12 @@ function ReviewStep({ asset, decimals, step, onAcceptDrift, onSign, onRefresh, o
           </div>
         </div>
       )}
-      {notice && <div className={`${styles.callout} ${styles.info}`} role="status"><span aria-hidden="true">i</span><div>{notice}</div></div>}
+      {notice && (
+        <div className={`${styles.callout} ${styles.info}`} role="status">
+          <span aria-hidden="true">i</span>
+          <div title={notice.raw ?? undefined}>{notice.text}</div>
+        </div>
+      )}
 
       <div className={styles.quote}>
         <div className={styles.quoteHead}>
@@ -524,17 +615,18 @@ function ReviewStep({ asset, decimals, step, onAcceptDrift, onSign, onRefresh, o
 
 function SuccessPanel({ asset, decimals, order, result }: { asset: Asset; decimals: number; order: SwapOrderResponse; result: JupExecuteResponse }) {
   const sell = order.side === 'sell';
-  const outRaw = result.outputAmountResult ?? result.totalOutputAmount ?? order.outAmount;
-  const received = sell
+  const landed = result.totalOutputAmount;
+  const outRaw = landed ?? order.outAmount;
+  const amount = sell
     ? `${formatUsd(usdcFromRaw(outRaw))} USDC`
     : `${formatShares(sharesFromRaw(outRaw, decimals, asset.multiplier))} shares (${asset.tokenSymbol})`;
   return (
     <div className={styles.center} role="status">
       <div className={`${styles.bigIcon} ${styles.ok}`} aria-hidden="true">✓</div>
       <h3>{sell ? 'Sold' : 'Bought'} {asset.tokenSymbol}</h3>
-      <p>Received {received}.</p>
+      <p>{landed === undefined ? `Expected about ${amount} (from the order).` : `Received ${amount}.`}</p>
       {result.signature && (
-        <a className={styles.linkBtn} href={`${SOLSCAN_TX}${result.signature}`} target="_blank" rel="noreferrer">
+        <a className={styles.linkBtn} href={`${SOLSCAN}/tx/${result.signature}`} target="_blank" rel="noreferrer">
           View transaction on Solscan ↗
         </a>
       )}

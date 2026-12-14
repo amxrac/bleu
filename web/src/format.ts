@@ -22,11 +22,14 @@ export function formatBps(bps: number): string {
 }
 
 export function formatBpsAsPercent(bps: number): string {
-  const pct = (Math.abs(bps) / 100).toFixed(2);
-  if (bps > 0) return `+${pct}%`;
-  if (bps < 0) return `−${pct}%`;
-  return "0.00%";
+  const pct = formatBpsAsUnsignedPercent(bps);
+  if (bps > 0) return `+${pct}`;
+  if (bps < 0) return `−${pct}`;
+  return pct;
 }
+
+export const formatBpsAsUnsignedPercent = (bps: number) =>
+  `${(Math.abs(bps) / 100).toFixed(2)}%`;
 
 export function formatAge(seconds: number): string {
   if (seconds < 60) return `${Math.max(0, Math.round(seconds))} s ago`;

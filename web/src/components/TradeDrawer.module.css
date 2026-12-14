@@ -49,6 +49,7 @@
 
 .callout { display: flex; gap: 12px; padding: 12px 14px; border-radius: var(--radius-lg); font-size: 13px; line-height: 18px; }
 .callout strong { font-weight: 500; display: block; margin-bottom: 2px; }
+.callout strong.inline { display: inline; margin: 0; }
 .callout label { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; cursor: pointer; }
 .callout input[type="checkbox"] { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--color-primary); }
 .callout :global(.btn) { margin-top: 8px; }

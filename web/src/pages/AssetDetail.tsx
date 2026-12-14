@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { Asset, Side, Snapshot } from '@server/types';
 import { ApiRequestError, describeApiError } from '../api';
@@ -8,6 +8,7 @@ import { ReferenceAge, SnapshotAge } from '../components/NumericCells';
 import { QuotesCard } from '../components/QuotesCard';
 import { StatePanel } from '../components/StatePanel';
 import { TokenIcon } from '../components/TokenIcon';
+import { TradeDrawer } from '../components/TradeDrawer';
 import {
   UNTRADABLE_COPY,
   capturableSide,
@@ -16,7 +17,7 @@ import {
   formatLocalTime,
   formatUsd,
   gapLabel,
-  shortMint,
+  shortAddress,
   toneClass,
 } from '../format';
 import { useAssetDetail } from '../hooks/useAsset';
@@ -85,7 +86,7 @@ function AssetView({ mint }: { mint: string }) {
             {alsoOn.length > 0 && <AlsoOn assets={alsoOn} />}
           </div>
         </div>
-        <TradeAction asset={asset} capturable={capturable} />
+        <TradeAction asset={asset} gapBps={snapshot?.gapBps ?? null} />
       </div>
 
       <Headline snapshot={snapshot} liveError={liveError} nowSec={nowSec} />
@@ -122,7 +123,7 @@ function CopyMint({ mint }: { mint: string }) {
 
   const copy = () => navigator.clipboard.writeText(mint).then(() => setStatus('copied'), () => setStatus('failed'));
 
-  let text = shortMint(mint);
+  let text = shortAddress(mint);
   if (status === 'copied') text = 'Copied';
   if (status === 'failed') text = "Couldn't copy";
 
@@ -155,8 +156,11 @@ function AlsoOn({ assets }: { assets: Asset[] }) {
   );
 }
 
-function TradeAction({ asset, capturable }: { asset: Asset; capturable: Side | null }) {
-  if (!asset.tradable) {
+function TradeAction({ asset, gapBps }: { asset: Asset; gapBps: number | null }) {
+  const [open, setOpen] = useState(false);
+  const capturable = capturableSide(gapBps);
+
+  if (!asset.tradable || asset.decimals === null) {
     return (
       <div className={styles.trade}>
         <button className="btn btn-primary btn-lg" type="button" disabled>Trade</button>
@@ -168,17 +172,18 @@ function TradeAction({ asset, capturable }: { asset: Asset; capturable: Side | n
   }
   return (
     <div className={styles.trade}>
-      <button className="btn btn-primary btn-lg" type="button" disabled>Connect wallet to trade</button>
+      <button className="btn btn-primary btn-lg" type="button" onClick={() => setOpen(true)}>Trade {asset.tokenSymbol}</button>
       <span className={styles.tradeNote}>{capturable ? CAPTURE_HINT[capturable] : 'No gap to profit from'}</span>
+      {open && <TradeDrawer asset={asset} decimals={asset.decimals} gapBps={gapBps} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
 function Headline({ snapshot, liveError, nowSec }: { snapshot: Snapshot | null; liveError: string | null; nowSec: number }) {
   let gapMain = <span className="flat">—</span>;
-  let gapSub = 'No reference';
+  let gapSub: ReactNode = 'No reference';
   if (snapshot === null) {
-    gapSub = liveError ? `Price unavailable: ${liveError}` : 'Price unavailable';
+    gapSub = liveError ? <span title={liveError}>No price: no trading route for this token right now.</span> : 'Price unavailable';
   } else if (snapshot.gapBps !== null) {
     gapMain = (
       <span className={toneClass(snapshot.gapBps)}>

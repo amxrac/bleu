@@ -101,6 +101,10 @@ export function QuotesCard({ asset, snapshot, capturable, detailDivergence }: Qu
         </table>
       </div>
 
+      {data?.quotes.some((result) => result.ok && result.quote.router === 'jupiterz') && (
+        <p className={styles.rfqNote}>Guaranteed price (market maker)</p>
+      )}
+
       <p className={styles.context}>
         {divergence === null ? (
           'No DEX pool price for this token.'

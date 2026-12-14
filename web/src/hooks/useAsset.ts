@@ -56,3 +56,26 @@ export function useQuotes(mint: string, side: Side, enabled: boolean) {
     refetchOnReconnect: false,
   });
 }
+
+export function useSizedQuote(
+  mint: string,
+  side: Side,
+  sizeUsd: number,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: ["quote", mint, side, sizeUsd],
+    queryFn: async () => {
+      const res = await api.api.assets[":mint"].quotes.$get({
+        param: { mint },
+        query: { side, sizeUsd },
+      });
+      if (!res.ok) throw await toApiRequestError(res);
+      return res.json();
+    },
+    enabled,
+    staleTime: QUOTES_STALE_MS,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}

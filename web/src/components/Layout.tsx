@@ -4,6 +4,7 @@ import { ThemeToggle } from './ThemeToggle';
 import styles from './Layout.module.css';
 import { newestSnapshot, useScreener } from '../hooks/useScreener';
 import { MarketBadge } from './MarketBadge';
+import { WalletButton } from './WalletButton';
 
 export function Layout() {
   const { data } = useScreener();
@@ -20,7 +21,7 @@ export function Layout() {
         <Link className={styles.brand} to="/" aria-label="bleu home">bleu</Link>
         {newest && <MarketBadge state={newest.marketState} />}
         <span className={styles.spacer} />
-        <button className="btn btn-primary" type="button">Connect wallet</button>
+        <WalletButton />
         <ThemeToggle />
       </header>
 

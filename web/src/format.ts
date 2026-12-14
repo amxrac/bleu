@@ -28,7 +28,6 @@ export function formatBpsAsPercent(bps: number): string {
   return "0.00%";
 }
 
-// Relative age. Clamped at 0: the server clock can be slightly ahead of the browser's.
 export function formatAge(seconds: number): string {
   if (seconds < 60) return `${Math.max(0, Math.round(seconds))} s ago`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
@@ -52,7 +51,7 @@ export const formatSizeUsd = (sizeUsd: number) =>
     ? `$${sizeUsd / 1000}k`
     : formatUsd(sizeUsd);
 
-export const shortMint = (mint: string) =>
+export const shortAddress = (mint: string) =>
   `${mint.slice(0, 4)}…${mint.slice(-4)}`;
 
 export function gapLabel(gapBps: number, gapKind: GapKind | null): string {

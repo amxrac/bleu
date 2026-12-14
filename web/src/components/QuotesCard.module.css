@@ -16,7 +16,7 @@
 
 .size { font: 500 13px/16px var(--font-mono); color: var(--color-ink-strong); }
 .message { color: var(--color-ink-subtle); font-size: 13px; }
-
+.rfqNote { margin: 0; padding: 10px 20px; border-top: 1px solid var(--color-hairline); font-size: 12px; line-height: 16px; color: var(--color-ink-subtle); }
 .context { margin: 0; padding: 12px 20px; border-top: 1px solid var(--color-hairline); font-size: 13px; line-height: 18px;
   color: var(--color-ink-subtle); background: var(--color-surface); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 .context :global(.mono) { color: var(--color-ink); }

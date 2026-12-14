@@ -1,0 +1,8 @@
+.wallet { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 4px; border-radius: var(--radius-full);
+  background: var(--color-canvas); box-shadow: inset 0 0 0 1px var(--color-hairline-strong); border: 0; cursor: pointer;
+  font: 500 13px/16px var(--font-sans); color: var(--color-ink-strong); transition: background-color var(--dur-fast) var(--ease-standard); }
+@media (hover: hover) { .wallet:hover { background: var(--color-surface-2); } }
+.avatar { width: 24px; height: 24px; border-radius: var(--radius-full); background: var(--color-surface-2);
+  display: grid; place-items: center; font-size: 11px; color: var(--color-ink-subtle); }
+
+@media (max-width: 480px) { .wallet :global(.badge) { display: none; } }

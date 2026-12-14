@@ -1,14 +1,20 @@
 import { Link, Outlet } from 'react-router';
 import { ThemeToggle } from './ThemeToggle';
 import styles from './Layout.module.css';
+import { newestSnapshot, useScreener } from '../hooks/useScreener';
+import { MarketBadge } from './MarketBadge';
 
 export function Layout() {
+  const { data } = useScreener();
+  const newest = data ? newestSnapshot(data) : null;
+
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
 
       <header className={styles.top}>
         <Link className={styles.brand} to="/" aria-label="bleu home">bleu</Link>
+        {newest && <MarketBadge state={newest.marketState} />}
         <span className={styles.spacer} />
         <button className="btn btn-primary" type="button">Connect wallet</button>
         <ThemeToggle />

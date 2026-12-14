@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import styles from './Screener.module.css';
+import type { ScreenerRow } from '@server/types';
+import { ApiRequestError } from '../api';
 import { HelpTip } from '../components/HelpTip';
+import { StatePanel } from '../components/StatePanel';
+import { formatAge, formatLocalTime } from '../format';
+import { newestSnapshot, useScreener } from '../hooks/useScreener';
+import { ScreenerTableRow } from '../components/ScreenerTableRow';
+import styles from './Screener.module.css';
 
 type SortKey = 'exit' | 'gap';
 type SortDir = 'asc' | 'desc';
@@ -21,6 +27,39 @@ const HELP: Record<SortKey, { label: string; text: string }> = {
   },
 };
 
+function sortValue({ snapshot }: ScreenerRow, key: SortKey): number | null {
+  if (snapshot === null || snapshot.gapBps === null) return null;
+  if (key === 'gap') return Math.abs(snapshot.gapBps);
+  if (snapshot.exitBps === null || snapshot.gapBps === 0) return null;
+  return snapshot.exitBps * Math.sign(snapshot.gapBps);
+}
+
+function sortRows(rows: ScreenerRow[], sort: Sort): ScreenerRow[] {
+  const dir = sort.dir === 'asc' ? 1 : -1;
+  const keyed = rows.map((row) => {
+    const value = sortValue(row, sort.key);
+    let tier = 0;
+    if (!row.asset.tradable) tier = 2;
+    else if (value === null) tier = 1;
+    return { row, value, tier, absGap: Math.abs(row.snapshot?.gapBps ?? 0) };
+  });
+  keyed.sort((a, b) => {
+    if (a.tier !== b.tier) return a.tier - b.tier;
+    if (a.value !== null && b.value !== null && a.value !== b.value) return (a.value - b.value) * dir;
+    return b.absGap - a.absGap;
+  });
+  return keyed.map((k) => k.row);
+}
+
+function errorCopy(error: Error): string {
+  if (!(error instanceof ApiRequestError)) return "Can't reach the server. Check your connection and try again.";
+  if (error.status === 429) {
+    return error.retryAfterSec === null ? 'Too many requests. Try again shortly.' : `Too many requests. Retry in ${error.retryAfterSec} s.`;
+  }
+  if (error.status >= 500) return 'Service unavailable. Try again.';
+  return error.message;
+}
+
 interface SortHeaderProps {
   sortKey: SortKey;
   label: string;
@@ -29,10 +68,9 @@ interface SortHeaderProps {
 }
 
 function SortHeader({ sortKey, label, sort, onSort }: SortHeaderProps) {
-  const active = sort.key === sortKey;
   let ariaSort: 'ascending' | 'descending' | 'none' = 'none';
   let arrow = '↕';
-  if (active) {
+  if (sort.key === sortKey) {
     ariaSort = sort.dir === 'asc' ? 'ascending' : 'descending';
     arrow = sort.dir === 'asc' ? '↑' : '↓';
   }
@@ -47,11 +85,84 @@ function SortHeader({ sortKey, label, sort, onSort }: SortHeaderProps) {
   );
 }
 
+function SkeletonRows() {
+  return (
+    <tbody aria-hidden="true">
+      {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+        <tr key={i}>
+          <td>
+            <div className={styles.asset}>
+              <span className="sk-circle" />
+              <span className={styles.skLines}>
+                <span className="sk" style={{ width: 90 + ((i * 23) % 60) }} />
+                <span className="sk" style={{ width: 64, height: 8, marginTop: 6 }} />
+              </span>
+            </div>
+          </td>
+          {SKELETON_NUM_WIDTHS.map((width, col) => (
+            <td key={col} className={styles.num}>
+              <span className="sk" style={{ width, marginLeft: 'auto' }} />
+            </td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  );
+}
+
 export function Screener() {
+  const { data, error, isPending, dataUpdatedAt, refetch } = useScreener();
   const [sort, setSort] = useState<Sort>({ key: 'exit', dir: 'desc' });
+  const [query, setQuery] = useState('');
 
   const onSort = (key: SortKey) =>
     setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }));
+
+  const nowSec = Math.floor(dataUpdatedAt / 1000);
+  const newest = data ? newestSnapshot(data) : null;
+
+  const q = query.trim().toLowerCase();
+  const visible = data
+    ? sortRows(
+        data.filter(({ asset }) =>
+          `${asset.name} ${asset.issuer} ${asset.tokenSymbol} ${asset.referenceSymbol}`.toLowerCase().includes(q),
+        ),
+        sort,
+      )
+    : [];
+
+  let body = null;
+  if (isPending) body = <SkeletonRows />;
+  else if (data) body = <tbody>{visible.map((row) => <ScreenerTableRow key={row.asset.mint} row={row} nowSec={nowSec} />)}</tbody>;
+
+  let panel = null;
+  if (!isPending && data === undefined && error) {
+    panel = (
+      <StatePanel kind="error" title="Unable to load the screener" actionLabel="Try again" onAction={() => void refetch()}>
+        {errorCopy(error)}
+      </StatePanel>
+    );
+  } else if (data?.length === 0) {
+    panel = (
+      <StatePanel kind="empty" title="No data yet" actionLabel="Check again" onAction={() => void refetch()}>
+        No tokenized stocks have been discovered yet. They appear here after the first price update.
+      </StatePanel>
+    );
+  } else if (data && visible.length === 0) {
+    panel = (
+      <StatePanel kind="noMatch" title="No tokens match" actionLabel="Clear search" onAction={() => setQuery('')}>
+        No token matches "{query.trim()}". Clear the search to see all {data.length}.
+      </StatePanel>
+    );
+  }
+
+  let footStatus = null;
+  if (isPending) {
+    footStatus = <span role="status">Loading stocks…</span>;
+  } else if (data && visible.length > 0) {
+    const untradable = visible.filter((row) => !row.asset.tradable).length;
+    footStatus = <span>Showing {visible.length} of {data.length} stocks{untradable > 0 && ` · ${untradable} untradable`}</span>;
+  }
 
   return (
     <>
@@ -63,6 +174,11 @@ export function Screener() {
             of it you'd actually keep if you traded. <Link to="/how-it-works">How it works →</Link>
           </p>
         </div>
+        {newest && (
+          <span className={styles.fresh} title={formatLocalTime(newest.ts)}>
+            Updated {formatAge(nowSec - newest.ts)} · mids and $10k exit quotes from Jupiter
+          </span>
+        )}
       </div>
 
       <div className={styles.toolbar}>
@@ -72,7 +188,7 @@ export function Screener() {
             <path d="M11 11l3.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
           <label htmlFor="q" className="sr-only">Search assets or issuers</label>
-          <input id="q" type="search" placeholder="Search asset or issuer" autoComplete="off" />
+          <input id="q" type="search" placeholder="Search asset or issuer" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
 
@@ -91,32 +207,16 @@ export function Screener() {
                 <SortHeader sortKey="exit" label="Exit at $10k" sort={sort} onSort={onSort} />
               </tr>
             </thead>
-            <tbody aria-hidden="true">
-              {Array.from({ length: SKELETON_ROWS }, (_, i) => (
-                <tr key={i}>
-                  <td>
-                    <div className={styles.asset}>
-                      <span className="sk-circle" />
-                      <span className={styles.skLines}>
-                        <span className="sk" style={{ width: 90 + ((i * 23) % 60) }} />
-                        <span className="sk" style={{ width: 64, height: 8, marginTop: 6 }} />
-                      </span>
-                    </div>
-                  </td>
-                  {SKELETON_NUM_WIDTHS.map((width, col) => (
-                    <td key={col} className={styles.num}>
-                      <span className="sk" style={{ width, marginLeft: 'auto' }} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
+            {body}
           </table>
         </div>
-        <div className={styles.tableFoot}>
-          <span role="status">Loading stocks…</span>
-          <span>Exit assumes you trade the side that profits: sell at a premium, buy at a discount.</span>
-        </div>
+        {panel}
+        {footStatus && (
+          <div className={styles.tableFoot}>
+            {footStatus}
+            <span>Exit assumes you trade the side that profits: sell at a premium, buy at a discount.</span>
+          </div>
+        )}
       </section>
     </>
   );

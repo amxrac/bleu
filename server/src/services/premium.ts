@@ -47,7 +47,6 @@ export function capturableSide(gapBps: number | null): Side | null {
   return gapBps > 0 ? "sell" : "buy";
 }
 
-// Snapshot fields shared by the mid cron and live snapshots; the exit quote is added by the caller
 export function buildSnapshot(
   asset: Asset,
   midRawPrice: number,

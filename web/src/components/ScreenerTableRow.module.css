@@ -1,0 +1,35 @@
+.num { text-align: right; }
+
+.row { cursor: pointer; }
+.assetCell { font-weight: 400; }
+.awaiting { color: var(--color-ink-subtle); font-size: 12px; }
+@media (hover: hover) { .row:hover { background: var(--color-surface); } }
+.row:focus-within { background: var(--color-surface); }
+
+.asset { display: flex; align-items: center; gap: 12px; min-width: 220px; }
+.tok { width: 28px; height: 28px; border-radius: var(--radius-full); flex: none; position: relative; background: var(--color-surface-2); }
+.tok img { width: 100%; height: 100%; border-radius: inherit; display: block; object-fit: cover; }
+.issuerDot { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--color-canvas); font-size: 7px; display: grid; place-items: center;
+  background: var(--color-inverse); color: var(--color-on-inverse); }
+.assetName { color: var(--color-ink-strong); font-weight: 500; text-decoration: none; display: block; }
+@media (hover: hover) { .assetName:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--color-hairline-strong); } }
+.assetSub { display: block; font-size: 12px; line-height: 16px; color: var(--color-ink-subtle); white-space: nowrap; }
+
+.cell2 { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.sub { font-size: 12px; line-height: 16px; color: var(--color-ink-subtle); white-space: nowrap; font-family: var(--font-sans); }
+.price { font-size: 13px; color: var(--color-ink); white-space: nowrap; }
+.bps { font-size: 13px; font-weight: 500; white-space: nowrap; }
+.pos { color: var(--color-on-success); }
+.neg { color: var(--color-on-danger); }
+.flat { color: var(--color-ink-subtle); }
+
+.exitWrap { display: inline-flex; align-items: center; gap: 8px; }
+.meter { width: 44px; height: 4px; border-radius: var(--radius-full); background: var(--color-surface-2); overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--color-hairline); flex: none; }
+.meter i { display: block; height: 100%; width: var(--kept, 0%); background: var(--color-primary); border-radius: inherit; }
+
+.untradable { background: var(--color-surface); }
+.untradable .assetName, .untradable .price, .untradable .bps, .untradable .pos, .untradable .neg { color: var(--color-ink-subtle); }
+.untradable .tok { filter: grayscale(1); opacity: .55; }
+.untradable .meter { display: none; }

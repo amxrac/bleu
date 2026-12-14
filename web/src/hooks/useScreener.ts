@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, toApiRequestError } from "../api";
+import type { ScreenerRow, Snapshot } from "@server/types";
 
 const REFETCH_MS = 60_000;
 
@@ -14,4 +15,13 @@ export function useScreener() {
     refetchInterval: REFETCH_MS,
     staleTime: REFETCH_MS,
   });
+}
+
+export function newestSnapshot(rows: ScreenerRow[]): Snapshot | null {
+  let newest: Snapshot | null = null;
+  for (const { snapshot } of rows) {
+    if (snapshot && (newest === null || snapshot.ts > newest.ts))
+      newest = snapshot;
+  }
+  return newest;
 }

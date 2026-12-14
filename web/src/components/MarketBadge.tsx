@@ -1,6 +1,4 @@
-import type { Snapshot } from '@server/types';
-
-type MarketState = NonNullable<Snapshot['marketState']>;
+import type { MarketState  } from '@server/types';
 
 const BADGES: Record<MarketState, { label: string; tone: string }> = {
   open: { label: 'Open', tone: 'badge-success' },
@@ -9,7 +7,7 @@ const BADGES: Record<MarketState, { label: string; tone: string }> = {
   closed: { label: 'Closed', tone: 'badge-neutral' },
 };
 
-export function MarketBadge({ state }: { state: Snapshot['marketState'] }) {
+export function MarketBadge({ state }: { state: MarketState | null }) {
   if (state === null) {
     return <span className="badge badge-neutral">Session unknown</span>;
   }

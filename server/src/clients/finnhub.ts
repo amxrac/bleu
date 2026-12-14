@@ -13,13 +13,14 @@ const EXCHANGE = "US";
 const QUOTE_CONCURRENCY = 5;
 
 export class FinnhubError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly path: string,
-    message: string,
-  ) {
+  readonly status: number;
+  readonly path: string;
+
+  constructor(status: number, path: string, message: string) {
     super(message);
     this.name = "FinnhubError";
+    this.status = status;
+    this.path = path;
   }
 }
 

@@ -10,13 +10,14 @@ const ORDER_TIMEOUT_MS = 10_000;
 const EXECUTE_TIMEOUT_MS = 30_000;
 
 export class JupiterError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly path: string,
-    message: string,
-  ) {
+  readonly status: number;
+  readonly path: string;
+
+  constructor(status: number, path: string, message: string) {
     super(message);
     this.name = "JupiterError";
+    this.status = status;
+    this.path = path;
   }
 }
 

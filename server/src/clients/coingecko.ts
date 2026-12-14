@@ -14,13 +14,14 @@ const SOLANA_PLATFORM = "solana";
 const MAX_ADDRESSES_PER_PRICE_CALL = 100;
 
 export class CoinGeckoError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly path: string,
-    message: string,
-  ) {
+  readonly status: number;
+  readonly path: string;
+
+  constructor(status: number, path: string, message: string) {
     super(message);
     this.name = "CoinGeckoError";
+    this.status = status;
+    this.path = path;
   }
 }
 

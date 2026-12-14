@@ -1,16 +1,18 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import styles from './HelpTip.module.css';
+import styles from './Tooltip.module.css';
 
-interface HelpTipProps {
-  label: string;
+interface TooltipProps {
   text: string;
+  className: string;
+  children: ReactNode;
+  label?: string;
 }
 
 const TIP_MAX_WIDTH = 280;
 const GAP = 8;
 
-export function HelpTip({ label, text }: HelpTipProps) {
+export function Tooltip({ text, className, children, label }: TooltipProps) {
   const tipId = useId();
   const [tip, setTip] = useState({ open: false, left: 0, top: 0 });
 
@@ -42,7 +44,7 @@ export function HelpTip({ label, text }: HelpTipProps) {
     <>
       <button
         type="button"
-        className={styles.trigger}
+        className={className}
         aria-label={label}
         aria-describedby={tipId}
         onMouseEnter={(e) => show(e.currentTarget)}
@@ -50,7 +52,7 @@ export function HelpTip({ label, text }: HelpTipProps) {
         onFocus={(e) => show(e.currentTarget)}
         onBlur={hide}
       >
-        ?
+        {children}
       </button>
       {createPortal(
         <div
@@ -64,5 +66,13 @@ export function HelpTip({ label, text }: HelpTipProps) {
         document.body,
       )}
     </>
+  );
+}
+
+export function HelpTip({ label, text }: { label: string; text: string }) {
+  return (
+    <Tooltip text={text} label={label} className={styles.help}>
+      ?
+    </Tooltip>
   );
 }

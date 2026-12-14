@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { ScreenerRow } from '@server/types';
-import { ApiRequestError } from '../api';
-import { HelpTip } from '../components/HelpTip';
+import { describeApiError } from '../api';
+import { HelpTip } from '../components/Tooltip';
 import { StatePanel } from '../components/StatePanel';
 import { formatAge, formatLocalTime } from '../format';
 import { newestSnapshot, useScreener } from '../hooks/useScreener';
@@ -19,11 +19,11 @@ const SKELETON_NUM_WIDTHS = [64, 64, 52, 72];
 const HELP: Record<SortKey, { label: string; text: string }> = {
   gap: {
     label: 'What is the gap?',
-    text: 'On-chain price vs reference stock price, in basis points. 1 bps = 0.01%. + means the token trades above the reference.',
+    text: 'On-chain price vs reference stock price, in basis points. 1 bps = 0.01%. + means the token trades above the reference. More in How it works',
   },
   exit: {
     label: 'What is exit at $10k?',
-    text: 'Gap left after trading $10,000 on the side that profits from the gap (sell at a premium, buy at a discount), net of price impact and fees. The bar shows how much of the gap survives. Updated every 5 minutes with the mid price.',
+    text: 'Gap left after trading $10,000 on the side that profits from the gap (sell at a premium, buy at a discount), net of price impact and fees. The bar shows how much of the gap survives. Updated every 5 minutes with the mid price. More in How it works',
   },
 };
 
@@ -49,15 +49,6 @@ function sortRows(rows: ScreenerRow[], sort: Sort): ScreenerRow[] {
     return b.absGap - a.absGap;
   });
   return keyed.map((k) => k.row);
-}
-
-function errorCopy(error: Error): string {
-  if (!(error instanceof ApiRequestError)) return "Can't reach the server. Check your connection and try again.";
-  if (error.status === 429) {
-    return error.retryAfterSec === null ? 'Too many requests. Try again shortly.' : `Too many requests. Retry in ${error.retryAfterSec} s.`;
-  }
-  if (error.status >= 500) return 'Service unavailable. Try again.';
-  return error.message;
 }
 
 interface SortHeaderProps {
@@ -139,7 +130,7 @@ export function Screener() {
   if (!isPending && data === undefined && error) {
     panel = (
       <StatePanel kind="error" title="Unable to load the screener" actionLabel="Try again" onAction={() => void refetch()}>
-        {errorCopy(error)}
+        {describeApiError(error)}
       </StatePanel>
     );
   } else if (data?.length === 0) {

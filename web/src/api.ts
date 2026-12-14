@@ -42,3 +42,15 @@ export async function toApiRequestError(
     retryAfter === null ? null : Number(retryAfter),
   );
 }
+
+export function describeApiError(error: Error): string {
+  if (!(error instanceof ApiRequestError))
+    return "Can't reach the server. Check your connection and try again.";
+  if (error.status === 429) {
+    return error.retryAfterSec === null
+      ? "Too many requests. Try again shortly."
+      : `Too many requests. Retry in ${error.retryAfterSec} s.`;
+  }
+  if (error.status >= 500) return "Service unavailable. Try again.";
+  return error.message;
+}

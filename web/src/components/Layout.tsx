@@ -1,4 +1,5 @@
-import { Link, Outlet } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
+import { useEffect } from 'react';
 import { ThemeToggle } from './ThemeToggle';
 import styles from './Layout.module.css';
 import { newestSnapshot, useScreener } from '../hooks/useScreener';
@@ -7,7 +8,10 @@ import { MarketBadge } from './MarketBadge';
 export function Layout() {
   const { data } = useScreener();
   const newest = data ? newestSnapshot(data) : null;
-
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) window.scrollTo(0, 0);
+  }, [pathname, hash]);
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>

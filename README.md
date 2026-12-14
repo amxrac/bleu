@@ -2,10 +2,14 @@
 
 **Tokenized stocks on Solana don't always trade at the real stock price. Bleu shows the gap, and how much of it you'd actually keep if you traded.**
 
+Built for the CoinGecko hackathon, **Long Tail: Trading & Financial Markets with CoinGecko Data** track. Built from scratch in December 2026.
+
 Live link: [Bleu](https://bleu-7y4.pages.dev)
 
-![Bleu screener](docs/bleu-screener.png)
 
+![Bleu screener](docs/bleu-screener.png)
+![Bleu asset detail](docs/bleu-asset-detail.png)
+![Bleu trade drawer](docs/bleu-asset-detail.png)
 ## The problem
 
 Tokenized stocks like AAPLx and TSLAon trade on Solana around the clock, while the underlying stocks trade only during US market hours. Their prices can drift apart, sometimes by tens or hundreds of basis points. But the headline gap can be misleading: price impact and fees at real trade sizes can eat most of it, or all of it. What matters is how much of that gap survives an actual trade.
@@ -124,7 +128,19 @@ Swap routes are rate-limited per IP. CORS allows only configured origins.
 | CoinGecko | Tokenized-stock universe, token details, on-chain pool prices (divergence check) | `/rwas/list`, `/rwas/{id}`, `/onchain/simple/networks/solana/token_price/{addresses}` |
 | Jupiter | Mid prices, executable quotes, swaps | `/swap/v2/order`, `/swap/v2/execute` |
 | Finnhub | Reference stock price, US market session | `/quote`, `/stock/market-status` |
-| Solana RPC  (mainnet) | Token decimals and dividend multipliers (Token-2022 Scaled UI Amount) | `getMultipleAccounts`  (jsonParsed) |
+| Solana RPC (mainnet) | Token decimals and dividend multipliers (Token-2022 Scaled UI Amount) | `getMultipleAccounts` (jsonParsed) |
+
+## How CoinGecko API is used
+CoinGecko defines what Bleu tracks and checks the prices it shows.
+
+- **Stock universe and issuers:** Daily discovery reads CoinGecko's RWA data (`/rwas/list`, `/rwas/{id}`) to find each curated stock's tokenized versions, their issuers (xStocks, Ondo, Backpack and others) and their Solana mint addresses. This is how Bleu knows that AAPLx and AAPLon are both Apple.
+- **Names and logos:** Every stock name and token logo in the app comes from CoinGecko.
+- **Data-quality check:** Every 5 minutes, one call to `/onchain/simple/networks/solana/token_price/{addresses}` fetches CoinGecko's DEX pool price for all tracked mints. Bleu compares it with the Jupiter mid and warns when they differ by more than 100 bps, so a stale or thin pool never passes silently.
+
+## How Solana is used
+- **Token data from the chain:** xStocks and Ondo tokens are Token-2022 mints. Bleu reads each mint with `getMultipleAccounts` (jsonParsed) to get its decimals and its Scaled UI Amount multiplier, which tracks reinvested dividends. Prices are divided by this multiplier so every price is per share.
+- **Execution:** Swaps route through Jupiter's Swap API on Solana. Bleu requests an order for the user's wallet, Jupiter returns an unsigned v0 transaction, the user signs it in their own wallet, and Bleu submits it through Jupiter's execute endpoint.
+- **Self-custody:** Bleu never holds keys or funds. Tokens land in the user's wallet, and each completed swap links to its transaction on Solscan.
 
 ## Repo layout
 ```text
@@ -145,14 +161,10 @@ npm install
 
 **Server** (`server/`)
 
-Create `server/.dev.vars` (never commit this file):
+Copy the example env file and fill in your keys (never commit `.dev.vars`):
 
-```env
-COINGECKO_API_KEY=
-FINNHUB_API_KEY=
-JUP_API_KEY=
-SOLANA_RPC_URL=
-ALLOWED_ORIGINS=http://localhost:5174
+```bash
+cp server/.env.example server/.dev.vars
 ```
 
 Log in to Cloudflare and create the D1 database. Note the database ID it returns:
@@ -201,10 +213,10 @@ If `cf dev` reports `no such table`, the migrations may have been applied to a d
 
 **Web** (`web/`)
 
-Create `web/.env.development`:
+Copy the example env file and set the API URL:
 
-```env
-VITE_API_URL=http://localhost:5173
+```bash
+cp web/.env.example web/.env.development
 ```
 
 Start the development server:

@@ -1,21 +1,36 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ApiRequestError } from './api';
 import './styles/tokens.css';
 import './styles/base.css';
 import { Layout } from './components/Layout';
 import { Screener } from './pages/Screener';
 import { HowItWorks } from './pages/HowItWorks';
 
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (failureCount, error) => {
+        if (error instanceof ApiRequestError && error.status < 500) return false;
+        return failureCount < 2;
+      },
+    },
+  },
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route index element={<Screener />} />
-          <Route path="how-it-works" element={<HowItWorks />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<Screener />} />
+            <Route path="how-it-works" element={<HowItWorks />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </QueryClientProvider>
   </StrictMode>,
 );

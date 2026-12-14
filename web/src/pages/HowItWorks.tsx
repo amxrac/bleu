@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import styles from './HowItWorks.module.css';
-import { CoinGeckoLink } from '../components/CoinGeckoLink';
-
+import { ExternalLink } from '../components/ExternalLink';
 
 const TOC = [
   ['steps', 'The three steps'],
@@ -42,11 +41,11 @@ const GLOSSARY: { term: string; definition: ReactNode }[] = [
   { term: 'Stale', definition: "The price hasn't updated for over 15 minutes, so treat it with caution." },
 ];
 
-const SOURCES: { name: ReactNode; use: string; endpoints: string }[] = [
-  { name: <CoinGeckoLink />, use: 'The list of tokenized stocks, token details, and on-chain pool prices (for the divergence check).', endpoints: 'RWA list, token detail, on-chain prices' },
-  { name: 'Jupiter', use: 'Mid prices and the $10k exit quotes on the screener, the quotes on each asset page, and the swaps you sign.', endpoints: '/swap/v2/order, /execute' },
-  { name: 'Finnhub', use: 'The reference stock price and the US market session.', endpoints: '/quote, /market-status' },
-  { name: 'Solana RPC', use: "Each token's decimals and multiplier, read from its mint.", endpoints: 'getMultipleAccounts' },
+const SOURCES: { name: string; href: string; use: string; endpoints: string }[] = [
+  { name: 'CoinGecko', href: 'https://www.coingecko.com', use: 'The list of tokenized stocks, token details, and on-chain pool prices (for the divergence check).', endpoints: 'RWA list, token detail, on-chain prices' },
+  { name: 'Jupiter', href: 'https://jup.ag', use: 'Mid prices and the $10k exit quotes on the screener, the quotes on each asset page, and the swaps you sign.', endpoints: '/swap/v2/order, /execute' },
+  { name: 'Finnhub', href: 'https://finnhub.io', use: 'The reference stock price and the US market session.', endpoints: '/quote, /market-status' },
+  { name: 'Solana RPC', href: 'https://solana.com/docs/rpc/http/getmultipleaccounts', use: "Each token's decimals and multiplier, read from its mint.", endpoints: 'getMultipleAccounts' },
 ];
 
 const FAQ_GROUPS: { title: string; items: { q: string; a: ReactNode }[] }[] = [
@@ -189,9 +188,9 @@ export function HowItWorks() {
         <h2 id="h-sources">Data sources</h2>
         <p className={styles.muted}>Mid prices and the $10k exit quotes come from Jupiter.</p>
         <dl className={styles.terms}>
-          {SOURCES.map(({ name, use, endpoints }) => (
-            <div key={endpoints}>
-              <dt>{name}</dt>
+          {SOURCES.map(({ name, href, use, endpoints }) => (
+            <div key={name}>
+              <dt><ExternalLink href={href}>{name}</ExternalLink></dt>
               <dd>{use} <span className={styles.endpoints}>{endpoints}</span></dd>
             </div>
           ))}

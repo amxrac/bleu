@@ -10,6 +10,7 @@ import { base64ToBytes, bytesToBase64, formatShares, orderDeadline, sharesFromRa
 import { GapLeft } from './NumericCells';
 import { Segmented } from './Segmented';
 import styles from './TradeDrawer.module.css';
+import { CoinGeckoLink } from './CoinGeckoLink';
 
 
 const SIDE_OPTIONS = [
@@ -434,7 +435,7 @@ function FormStep({ asset, capturable, gapBps, side, onSide, amountText, onAmoun
           <div>
             <strong>Prices disagree.</strong>
             Another price source (CoinGecko's DEX pools) shows a price <strong className={styles.inline}>{formatBpsAsUnsignedPercent(divergence.divergenceBps)} different</strong> from
-            what you can trade here. That source may be outdated or thinly traded. The price above is what you'd actually get. Double-check before trading.
+            what you can trade here. That source may be outdated or thinly traded. The price above is what you'd actually get. Double-check before trading. Source: <CoinGeckoLink />
             <label>
               <input type="checkbox" checked={divergenceAck} onChange={(e) => setDivergenceAck(e.target.checked)} />
               I've checked the price and want to continue

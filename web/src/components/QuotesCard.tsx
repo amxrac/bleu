@@ -6,6 +6,7 @@ import { useQuotes } from '../hooks/useAsset';
 import { GapLeft, TwoLine } from './NumericCells';
 import { Segmented } from './Segmented';
 import styles from './QuotesCard.module.css';
+import { CoinGeckoLink } from './CoinGeckoLink';
 
 const SIDE_OPTIONS = [
   { value: 'buy', label: 'Buy' },
@@ -106,14 +107,17 @@ export function QuotesCard({ asset, snapshot, capturable, detailDivergence }: Qu
       )}
 
       <p className={styles.context}>
-        {divergence === null ? (
-          'No DEX pool price for this token.'
-        ) : (
+        {divergence === null && 'No DEX pool price for this token.'}
+        {divergence !== null && divergence.diverged && (
           <>
-            {divergence.diverged && <><span className="badge badge-warning"><span aria-hidden="true">⚠</span> Divergence</span> </>}
-            CoinGecko pool price differs from Jupiter by <span className="mono">{Math.round(divergence.divergenceBps)} bps</span>.
+            <span className="badge badge-warning"><span aria-hidden="true">⚠</span> Prices disagree.</span> Another price source (CoinGecko's DEX pools)
+            shows a price <strong>{formatBpsAsUnsignedPercent(divergence.divergenceBps)} different</strong> from what you can trade here.
+            That source may be outdated or thinly traded. The executable prices above are what you'd actually get. Double-check before trading.
           </>
         )}
+        {divergence !== null && !divergence.diverged &&
+          `CoinGecko's DEX pools agree with this price (within ${formatBpsAsUnsignedPercent(divergence.thresholdBps)}).`}{' '}
+        Source: <CoinGeckoLink />
       </p>
     </section>
   );

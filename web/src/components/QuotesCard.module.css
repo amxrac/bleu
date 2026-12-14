@@ -20,3 +20,4 @@
 .context { margin: 0; padding: 12px 20px; border-top: 1px solid var(--color-hairline); font-size: 13px; line-height: 18px;
   color: var(--color-ink-subtle); background: var(--color-surface); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 .context :global(.mono) { color: var(--color-ink); }
+.context strong { font-weight: 500; color: var(--color-ink); }

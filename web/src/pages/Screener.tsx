@@ -8,6 +8,7 @@ import { formatAge, formatLocalTime } from '../format';
 import { newestSnapshot, useScreener } from '../hooks/useScreener';
 import { ScreenerTableRow } from '../components/ScreenerTableRow';
 import styles from './Screener.module.css';
+import { CoinGeckoLink } from '../components/CoinGeckoLink';
 
 type SortKey = 'exit' | 'gap';
 type SortDir = 'asc' | 'desc';
@@ -152,8 +153,8 @@ export function Screener() {
     footStatus = <span role="status">Loading stocks…</span>;
   } else if (data && visible.length > 0) {
     const untradable = visible.filter((row) => !row.asset.tradable).length;
-    const count = visible.length < data.length ? `Showing ${visible.length} of ${data.length}` : `${data.length} stocks`;
-    footStatus = <span>{count}{untradable > 0 && ` · ${untradable} untradable`}</span>;
+    const count = visible.length < data.length ? `Showing ${visible.length} of ${data.length}` : `${data.length} ${data.length === 1 ? 'stock' : 'stocks'}`;
+    footStatus = <span>{count}{untradable > 0 && ` · ${untradable} untradable`} · Source: <CoinGeckoLink /></span>;
   }
 
   return (

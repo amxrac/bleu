@@ -5,6 +5,7 @@ import styles from './Layout.module.css';
 import { newestSnapshot, useScreener } from '../hooks/useScreener';
 import { MarketBadge } from './MarketBadge';
 import { WalletButton } from './WalletButton';
+import { CoinGeckoLink } from './CoinGeckoLink';
 
 export function Layout() {
   const { data } = useScreener();
@@ -33,7 +34,7 @@ export function Layout() {
         <div className={styles.footerInner}>
           <p className={styles.footNote}>
             Not financial advice. Trading tokenized stocks carries risk.{' '}
-            <Link to="/how-it-works#risks">Read the risks</Link>
+            <Link to="/how-it-works#risks">Read the risks</Link> · Data provided by <CoinGeckoLink />
           </p>
           <nav className={styles.footEnd} aria-label="Footer">
             <NavLink className={styles.footLink} to="/how-it-works" end>How it works &amp; FAQs</NavLink>
